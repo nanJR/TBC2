@@ -55,7 +55,7 @@ python data/synthetic/generate_patients.py --n 50000  # -> data/processed/synthe
 - Cough results must include the TBscreen-only numbers. Coswara clips are all Healthy and recorded at home, so mixed-source scores are inflated (shortcut-check AUROC 0.99). Score per person, never per clip.
 - Every score response carries `is_mock`. Keep it `True` until a real model produces the number.
 - A model can add a TB referral but never cancel one. Symptoms always go to NAAT (`app/inference/referral.py`), following the TB Mukt Bharat Abhiyaan and WHO. A model only affects referral if its `model.json` has `counts_towards_referral: true`. One exception: the experimental cough model may add an `offer_xray` suggestion (an X-ray to double-check), never a NAAT.
-- Uploads (`/screen`, `/cases/{id}/xray`) are held in memory and never stored. Only answers and scores are saved (a `Screening`, then a `Case`). Forwarding to an ASHA is always the practitioner's manual decision and needs the person's contact consent; ABHA lookups need consent and only a keyed hash of the number is kept (`abha_key()`). Case steps run in order and each refuses with 409 when the case isn't at that step. Prepare images and sound only through `app/inference/image.py` and `audio.py`; training imports the same code, and the export scripts check that scores match.
+- Uploads (`/screen`, `/cases/{id}/xray`) are held in memory and never stored, and neither is the heatmap drawn on them. Only answers and scores are saved (a `Screening`, then a `Case`). Forwarding to an ASHA is always the practitioner's manual decision and needs the person's contact consent; ABHA lookups need consent and only a keyed hash of the number is kept (`abha_key()`). Case steps run in order and each refuses with 409 when the case isn't at that step. Prepare images and sound only through `app/inference/image.py` and `audio.py`; training imports the same code, and the export scripts check that scores match.
 - JU-TB leaks its labels: every tinted test image is TB, and image size tracks the label. Quote X-ray results within these groups too (v1 model, grey images alone: 88.1% sensitivity). The outside test is much weaker (served v2 model X4: JU-TB 0.99, Shenzhen AUROC 0.69, Montgomery 0.76; see `data/README.md`), so never present the JU-TB number alone.
 - Outcome rates in `generate_patients.py` come from the India TB Report 2024; values marked `PLACEHOLDER` still need a source. Dropout labels come from our own rule, so model accuracy on synthetic data only shows the pipeline works. Never report it as real-world performance.
 - Next.js here is 16.4 with React 19.3 (`cacheComponents` and `partialPrefetching` on). Read `apps/web/node_modules/next/dist/docs/` before writing Next.js code. Don't rely on memory.
@@ -90,7 +90,7 @@ python data/synthetic/generate_patients.py --n 50000  # -> data/processed/synthe
 | NAAT | Molecular sputum test (Truenat / CBNAAT) that confirms TB and rifampicin resistance (RR) → `NaatResult` |
 | Mobile X-ray van | Weekly van visits with X-ray → `/van-slots` |
 | CXR | Chest X-ray → `xray_score`, `ml/cxr` |
-| Grad-CAM | Heatmap of where the X-ray model looked (planned) |
+| Grad-CAM | Heatmap of where the X-ray model looked (a class activation map in the ONNX file) → `heatmap_png`, shown once after an upload and never saved |
 | Dropout / loss to follow-up | A patient stopping treatment → `/risk/weekly`, `ml/dropout` |
 | SHAP | Per-feature explanation of the dropout score → `RiskEntry.reasons` |
 | Drug-sensitive / drug-resistant | TB regimen types → `Patient.regimen` |

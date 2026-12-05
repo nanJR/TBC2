@@ -105,8 +105,12 @@ def test_full_journey_from_counter_to_daily_tracking(tiny_models, xray_png):
     assert step(case_id, "sputum").json()["sputum_collected_at"] is not None
     assert step(case_id, "schedule", {"slot_id": demo_slot()}).json()["status"] == "xray_booked"
     files = {"xray": ("x.png", xray_png, "image/png")}
-    case = step(case_id, "xray", files=files).json()
+    uploaded = step(case_id, "xray", files=files).json()
+    case = uploaded["case"]
     assert case["status"] == "xray_done" and case["xray_risk"] is not None
+    # The heatmap comes back once with the upload, but is never saved on the case.
+    assert uploaded["heatmap_png"]
+    assert "heatmap" not in str(client.get(f"/cases/{case_id}").json())
     case = step(case_id, "combine").json()
     assert case["combined_action"] == "naat" and case["combined_risk"] is not None
     # Inconclusive: a fresh sample is needed before the repeat test.

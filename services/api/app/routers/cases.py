@@ -16,10 +16,11 @@ from datetime import datetime
 from typing import Annotated
 
 from fastapi import APIRouter, File, HTTPException, UploadFile
+from pydantic import BaseModel, Field
 
 from app import db
 from app.inference.referral import decide
-from app.inference.scoring import band_of, risk_of, score_xray
+from app.inference.scoring import ModelScore, band_of, risk_of, score_xray
 from app.mock_data import CASES, VAN_SLOTS, start_treatment
 from app.schemas import (
     Case,
@@ -107,20 +108,32 @@ def schedule(case_id: str, body: ScheduleIn) -> Case:
     return case
 
 
-@router.post("/cases/{case_id}/xray", response_model=Case)
+class CaseXrayOut(BaseModel):
+    """The updated case, plus the X-ray model's answer for this one upload.
+
+    The heatmap is returned once and never saved: it is drawn on the X-ray itself, and
+    uploads are never stored. Only the score goes into the case.
+    """
+
+    case: Case
+    xray: ModelScore
+    heatmap_png: str = Field(description="Base64 PNG: red where the model saw signs of TB")
+
+
+@router.post("/cases/{case_id}/xray", response_model=CaseXrayOut)
 def upload_xray(
     case_id: str, xray: Annotated[UploadFile, File(description="Chest X-ray image")]
-) -> Case:
+) -> CaseXrayOut:
     """Score the X-ray from the van. Can be redone until the combined risk is worked out."""
     case = _case(case_id, "xray_booked", "xray_done")
     scored = score_xray(xray)
     if scored is None:
         raise HTTPException(status_code=503, detail="X-ray scoring isn't available right now")
-    xray_score, _heatmap = scored
+    xray_score, heatmap = scored
     case.xray_source, case.van_reading = "upload", None
     case.xray_risk, case.status = risk_of("xray", xray_score), "xray_done"
     db.save_case(case)
-    return case
+    return CaseXrayOut(case=case, xray=xray_score, heatmap_png=heatmap)
 
 
 @router.post("/cases/{case_id}/van-reading", response_model=Case)

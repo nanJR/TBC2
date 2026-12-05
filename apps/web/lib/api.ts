@@ -385,8 +385,15 @@ export const recordSputum = (id: string) => postJson<Case>(`/cases/${id}/sputum`
 export const bookVan = (id: string, slotId: string) =>
   postJson<Case>(`/cases/${id}/schedule`, { slot_id: slotId });
 
+/** What the server sends back for an X-ray upload. The heatmap is never saved anywhere. */
+export type CaseXrayResult = {
+  case: Case;
+  xray: ModelScore;
+  heatmap_png: string; // base64 PNG: red where the model saw signs of TB
+};
+
 /** Uploads the X-ray from the van. It is scored in memory and never stored. */
-export async function uploadCaseXray(id: string, xray: File): Promise<Case> {
+export async function uploadCaseXray(id: string, xray: File): Promise<CaseXrayResult> {
   const form = new FormData();
   form.append("xray", xray);
   const res = await call(`/cases/${id}/xray`, { method: "POST", body: form });

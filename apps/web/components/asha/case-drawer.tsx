@@ -110,6 +110,8 @@ export function CaseDrawer(props: {
   const [nikshayId, setNikshayId] = useState("");
   const [notified, setNotified] = useState(false);
   const [closeReason, setCloseReason] = useState<Parameters<typeof closeCase>[1]>("not_reached");
+  // The heatmap of the X-ray just uploaded. Kept only on this screen, never saved.
+  const [heatmap, setHeatmap] = useState<string | null>(null);
 
   // Every step calls the server, then shows the case as the server returned it.
   async function run(call: Promise<Case>) {
@@ -262,6 +264,21 @@ export function CaseDrawer(props: {
             risk={c.xray_risk}
             band={bandOf(c.xray_risk)}
           />
+          {heatmap && c.xray_source === "upload" && (
+            <figure className="flex flex-col gap-1">
+              {/* A base64 picture made by the server, so next/image has nothing to optimise. */}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={`data:image/png;base64,${heatmap}`}
+                alt="The uploaded X-ray with red over the areas that raised the TB score"
+                className="max-h-80 w-fit rounded-lg border"
+              />
+              <figcaption className="text-muted-foreground text-xs">
+                Red shows where the model saw signs of TB. It is a rough guide, not a diagnosis, and
+                it isn&apos;t saved: it disappears when you close this case.
+              </figcaption>
+            </figure>
+          )}
           <label
             className={cn(
               "border-primary/40 bg-accent text-accent-foreground hover:bg-accent/70",
@@ -279,7 +296,13 @@ export function CaseDrawer(props: {
               className="sr-only"
               onChange={(e) => {
                 const file = e.target.files?.[0];
-                if (file) run(uploadCaseXray(c.case_id, file));
+                if (file)
+                  run(
+                    uploadCaseXray(c.case_id, file).then((result) => {
+                      setHeatmap(result.heatmap_png);
+                      return result.case;
+                    }),
+                  );
               }}
             />
           </label>
