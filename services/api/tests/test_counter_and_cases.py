@@ -63,6 +63,25 @@ def test_abha_numbers_are_kept_only_as_keyed_hashes():
     assert all(len(key) == 64 for key in mock_data.ABHA_DEMO)
 
 
+def test_no_abha_provider_is_asked_without_consent(monkeypatch):
+    """Consent is checked in the router, so a future real provider can't skip it."""
+    from app.routers import counter
+
+    asked = []
+
+    class Spy:
+        name = "spy"
+
+        def lookup(self, abha_number):
+            asked.append(abha_number)
+            return None
+
+    monkeypatch.setattr(counter, "abha_provider", lambda: Spy())
+    body = {"abha_number": "91-5528-7340-1196", "consent": False}
+    assert client.post("/abha/lookup", json=body).status_code == 403
+    assert asked == []
+
+
 # ---------------------------------------------------------------- counter decisions
 
 

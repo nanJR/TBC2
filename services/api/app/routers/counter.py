@@ -9,7 +9,8 @@ from datetime import datetime
 from fastapi import APIRouter, HTTPException
 
 from app import db
-from app.mock_data import ABHA_DEMO, ASHAS, CASES, SCREENINGS, abha_key, case_from
+from app.integrations.abha import abha_provider
+from app.mock_data import ASHAS, CASES, SCREENINGS, case_from
 from app.schemas import AbhaLookup, AbhaRecord, Case, DismissIn, ForwardIn, Screening
 
 router = APIRouter(tags=["counter"])
@@ -19,12 +20,13 @@ router = APIRouter(tags=["counter"])
 def abha_lookup(body: AbhaLookup) -> AbhaRecord:
     """Fetch medical history for an ABHA number. Needs the person's consent.
 
-    Simulated: four synthetic demo records, no connection to ABDM. The number is only
-    hashed for the lookup and never stored.
+    Simulated: four synthetic demo records, no connection to ABDM (see
+    app/integrations/abha.py). The number is only hashed for the lookup and never stored.
     """
+    # Consent is checked here, before any provider is asked, so no provider can skip it.
     if not body.consent:
         raise HTTPException(status_code=403, detail="The person's consent is needed first")
-    record = ABHA_DEMO.get(abha_key(body.abha_number))
+    record = abha_provider().lookup(body.abha_number)
     if record is None:
         raise HTTPException(status_code=404, detail="No record found for this ABHA number")
     return record
