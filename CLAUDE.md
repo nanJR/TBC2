@@ -27,14 +27,15 @@ uv sync                                             # on a CUDA machine, first d
 uv run python cxr/find_duplicates.py                # rewrites cxr/exclude.txt; every CXR script must skip those files
 uv run python cxr/extract_features.py               # ~1.5 h on CPU, resumable; then cxr/train_classifier.py
 uv run python cough/extract_features.py             # ~30 s; then cough/train_classifier.py
-uv run python export/export_cxr.py                  # writes services/api/models/xray; also export_cough.py
+uv run python export/export_cxr_v2.py               # v2 X-ray (X4 checkpoint in ml/checkpoints/v2) -> services/api/models/xray
+uv run python export/export_cxr.py                  # old v1 X-ray; also export_cough.py
 uv run python cough/train_cnn.py --smoke            # proves the CODA/GPU trainer runs; see docs/cough-training-runbook.md
 
 # repo root
 ./scripts/dev.sh                                    # both servers, logs tagged [api]/[web]
 API_PORT=8100 WEB_PORT=3100 ./scripts/dev.sh        # if 8000/3000 are taken
 ./scripts/tmux-dev.sh                               # tmux session "TBC2": claude, servers, lazygit
-python data/synthetic/generate_patients.py --n 5000 # -> data/processed/synthetic_patients.csv (stdlib only)
+python data/synthetic/generate_patients.py --n 50000  # -> data/processed/synthetic_patients.csv (stdlib only)
 ```
 
 **Supabase (optional).** With `SUPABASE_SECRET_KEY` in `services/api/.env` and the two `NEXT_PUBLIC_SUPABASE_*` values in `apps/web/.env.local` (see the `.env.example` files), data is saved in Supabase project TBC2 (Mumbai) and login is required. Without them, everything runs in memory with no login (this is how tests and CI run). Schema and grants: `supabase/migrations/`. Demo accounts: `cd services/api && uv run python scripts/create_demo_users.py` (passwords live only in `.env`). `dev.sh` exports `FRONTEND_ORIGIN` (read by `app/config.py` for CORS) and `NEXT_PUBLIC_API_URL` (read by `lib/api.ts`). CI (`.github/workflows/ci.yml`) runs ruff check, ruff format --check and pytest, then `npm run lint` and `npm run build`.
@@ -54,8 +55,8 @@ python data/synthetic/generate_patients.py --n 5000 # -> data/processed/syntheti
 - Every score response carries `is_mock`. Keep it `True` until a real model produces the number.
 - A model can add a TB referral but never cancel one. Symptoms always go to NAAT (`app/inference/referral.py`), following the TB Mukt Bharat Abhiyaan and WHO. A model only affects referral if its `model.json` has `counts_towards_referral: true`. One exception: the experimental cough model may add an `offer_xray` suggestion (an X-ray to double-check), never a NAAT.
 - Uploads (`/screen`, `/cases/{id}/xray`) are held in memory and never stored. Only answers and scores are saved (a `Screening`, then a `Case`). Forwarding to an ASHA is always the practitioner's manual decision and needs the person's contact consent; ABHA lookups need consent and only a keyed hash of the number is kept (`abha_key()`). Case steps run in order and each refuses with 409 when the case isn't at that step. Prepare images and sound only through `app/inference/image.py` and `audio.py`; training imports the same code, and the export scripts check that scores match.
-- JU-TB leaks its labels: every tinted test image is TB, and image size tracks the label. Quote X-ray results within these groups too (grey images alone: 88.1% sensitivity). The outside test is much weaker (Shenzhen AUROC 0.78, Montgomery 0.67; see `data/README.md`), so never present the JU-TB number alone.
-- Treat the rates in `generate_patients.py` as placeholders (`TODO: cite`) until they are replaced with India TB Report figures. Dropout labels come from our own rule, so model accuracy on synthetic data only shows the pipeline works. Never report it as real-world performance.
+- JU-TB leaks its labels: every tinted test image is TB, and image size tracks the label. Quote X-ray results within these groups too (v1 model, grey images alone: 88.1% sensitivity). The outside test is much weaker (served v2 model X4: JU-TB 0.99, Shenzhen AUROC 0.69, Montgomery 0.76; see `data/README.md`), so never present the JU-TB number alone.
+- Outcome rates in `generate_patients.py` come from the India TB Report 2024; values marked `PLACEHOLDER` still need a source. Dropout labels come from our own rule, so model accuracy on synthetic data only shows the pipeline works. Never report it as real-world performance.
 - Next.js here is 16.4 with React 19.3 (`cacheComponents` and `partialPrefetching` on). Read `apps/web/node_modules/next/dist/docs/` before writing Next.js code. Don't rely on memory.
 - Supabase security: only the back end touches data tables, with the server-only secret key (never in the front end or git). Row-level security is forced on every table and browser roles (anon, authenticated) have no grants except reading their own `profiles` row; `service_role` has no DELETE and `audit_log` is append-only. New tables need RLS and explicit `service_role` grants (this project grants nothing by default). Run the Supabase security advisor after schema changes.
 - Every router has a role check (`app/auth.py` `require`, wired in `main.py`): practitioners use the counter, ASHAs the ASHA portal, coordinators both. Successful POSTs by a signed-in user are written to `audit_log`.

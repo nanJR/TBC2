@@ -35,6 +35,41 @@ def _save_xray_model(folder):
     _write(folder, graph, threshold=0.0, counts=True, status="test")
 
 
+def _save_grey_xray_model(folder):
+    """Like the v2 X-ray model: one grey channel, pixels 0-255, plus calibration numbers."""
+    graph = helper.make_graph(
+        [
+            helper.make_node("ReduceMean", ["grey_0_255"], ["mean"], axes=[1, 2, 3], keepdims=0),
+            # Pixels are 0-255 here, so shift and shrink before squashing to 0-1.
+            helper.make_node("Sub", ["mean", "half"], ["centred"]),
+            helper.make_node("Div", ["centred", "spread"], ["z"]),
+            helper.make_node("Sigmoid", ["z"], ["probability"]),
+            helper.make_node(
+                "AveragePool", ["grey_0_255"], ["patches"], kernel_shape=[32, 32], strides=[32, 32]
+            ),
+            helper.make_node("ReduceMean", ["patches"], ["cam"], axes=[1], keepdims=0),
+        ],
+        "tiny_grey_xray",
+        [helper.make_tensor_value_info("grey_0_255", TensorProto.FLOAT, [None, 1, 224, 224])],
+        [
+            helper.make_tensor_value_info("probability", TensorProto.FLOAT, [None]),
+            helper.make_tensor_value_info("cam", TensorProto.FLOAT, [None, 7, 7]),
+        ],
+        initializer=[
+            helper.make_tensor("half", TensorProto.FLOAT, [], [127.5]),
+            helper.make_tensor("spread", TensorProto.FLOAT, [], [10.0]),
+        ],
+    )
+    _write(
+        folder,
+        graph,
+        threshold=0.5,
+        counts=True,
+        status="test",
+        extra={"input_kind": "grey_0_255", "platt": [1.0, -1.0]},
+    )
+
+
 def _save_cough_model(folder):
     graph = helper.make_graph(
         [
@@ -48,7 +83,7 @@ def _save_cough_model(folder):
     _write(folder, graph, threshold=0.0, counts=False, status="experimental")
 
 
-def _write(folder, graph, threshold, counts, status):
+def _write(folder, graph, threshold, counts, status, extra=None):
     folder.mkdir(parents=True)
     model = helper.make_model(graph, opset_imports=[helper.make_opsetid("", 13)])
     model.ir_version = 8
@@ -59,6 +94,7 @@ def _write(folder, graph, threshold, counts, status):
         "counts_towards_referral": counts,
         "status": status,
         "note": "Test model.",
+        **(extra or {}),
     }
     (folder / "model.json").write_text(json.dumps(meta))
 
@@ -77,6 +113,16 @@ def tiny_models(tmp_path, monkeypatch):
     """Point the server at the fake models for one test."""
     _save_xray_model(tmp_path / "xray")
     _save_cough_model(tmp_path / "cough")
+    monkeypatch.setattr(settings, "model_dir", str(tmp_path))
+    get_model.cache_clear()
+    yield
+    get_model.cache_clear()
+
+
+@pytest.fixture
+def grey_xray_model(tmp_path, monkeypatch):
+    """Point the server at a fake v2-style (grey, calibrated) X-ray model."""
+    _save_grey_xray_model(tmp_path / "xray")
     monkeypatch.setattr(settings, "model_dir", str(tmp_path))
     get_model.cache_clear()
     yield

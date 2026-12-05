@@ -16,6 +16,7 @@ dependencies = [
     "onnx>=1.17",
     "onnxruntime>=1.20",
     "xgboost>=2.1",
+    "torchxrayvision>=1.5.7",
 ]
 
 [dependency-groups]

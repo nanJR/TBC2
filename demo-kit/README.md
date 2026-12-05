@@ -153,10 +153,11 @@ step: upload `error_colour-photo.jpg`.
 
 ## 5. Honest numbers (for questions)
 
-- **X-ray**: 95% accuracy, 90.4% sensitivity, 98.5% specificity on a deduplicated JU-TB
-  test set (n = 2,659); grey images only 88.1% sensitivity. **Outside test** (other
-  hospitals): Shenzhen AUROC 0.78, Montgomery 0.67, so it doesn't generalise yet. Next:
-  fine-tune on mixed sources. Details: `data/README.md`.
+- **X-ray (v2, DenseNet-121 fine-tuned on JU-TB + TBX11K)**: AUROC 0.99 on the
+  same-source JU-TB test (87.5% sensitivity, 99.0% specificity). **Outside test** (other
+  hospitals, never trained on): Shenzhen AUROC 0.69 (n = 662), Montgomery 0.76 (n = 138),
+  so it still doesn't generalise: on Shenzhen it flags most healthy X-rays. Use the JU-TB
+  demo images below. Details: `data/README.md`.
 - **Cough**: clinic-only (TBscreen) cross-validated AUROC 0.67. It may only add an X-ray,
   never a NAAT (scenarios B and D show why). Next: retrain on CODA TB once access arrives.
 - **Combined score**: the higher of the two rescaled scores, a simple rule, not a trained

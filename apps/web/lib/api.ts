@@ -45,7 +45,8 @@ export type RiskBand = "low" | "moderate" | "high";
 export type Sex = "M" | "F";
 
 export type ModelScore = {
-  score: number;
+  score: number; // the model's raw score
+  probability?: number | null; // calibrated chance of TB (at the training data's TB share), if known
   flagged: boolean;
   counts_towards_referral: boolean;
   status: string;

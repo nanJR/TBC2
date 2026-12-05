@@ -1,7 +1,8 @@
 """Prepare a chest X-ray for the model, and draw the heatmap on top of it.
 
 Uses only Pillow and NumPy, so the server doesn't need PyTorch. The steps must match
-ml/cxr/extract_features.py exactly; ml/export/export_cxr.py checks that they do.
+training exactly: preprocess() matches ml/cxr/extract_features.py (v1 model) and
+preprocess_grey() matches the v2 notebook. The export scripts check that they do.
 """
 
 import base64
@@ -44,6 +45,28 @@ def preprocess(image: Image.Image) -> np.ndarray:
     pixels = np.asarray(image, dtype=np.float32) / 255.0
     pixels = (pixels - MEAN) / STD
     return pixels.transpose(2, 0, 1)[np.newaxis].astype(np.float32)
+
+
+def preprocess_grey(image: Image.Image) -> np.ndarray:
+    """Turn an image into the 1 x 1 x 224 x 224 array the v2 model expects.
+
+    The v2 model (torchxrayvision DenseNet) reads one grey channel with pixels 0-255 and
+    rescales them itself, inside the ONNX file. The resize and crop are the same as in
+    preprocess(), and the same as shrink() in the v2 training notebook.
+    """
+    image = image.convert("L")
+    width, height = image.size
+    if width <= height:
+        new_size = (SIZE, int(SIZE * height / width))
+    else:
+        new_size = (int(SIZE * width / height), SIZE)
+    image = image.resize(new_size, Image.Resampling.BICUBIC)
+    left = int(round((new_size[0] - SIZE) / 2.0))
+    top = int(round((new_size[1] - SIZE) / 2.0))
+    image = image.crop((left, top, left + SIZE, top + SIZE))
+    # Whole numbers 0-255 first (as in training), then float for the model.
+    pixels = np.asarray(image, dtype=np.uint8).astype(np.float32)
+    return pixels[np.newaxis, np.newaxis]
 
 
 def heatmap_png(image: Image.Image, cam: np.ndarray) -> str:

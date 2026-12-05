@@ -6,6 +6,7 @@ import tempfile
 from pathlib import Path
 
 import numpy as np
+import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
 
@@ -82,6 +83,36 @@ def test_real_xray_score_comes_with_heatmap(tiny_models, xray_png):
     assert 0 <= body["risk_score"] <= 1
 
 
+def test_grey_v2_xray_model_gets_one_channel_and_a_calibrated_probability(
+    grey_xray_model, xray_png
+):
+    # The test picture is plain grey 128, just above the fake model's midpoint of 127.5.
+    body = post(files={"xray": ("x.png", xray_png, "image/png")}).json()
+    assert body["xray"]["score"] > 0.5
+    assert body["xray"]["flagged"] is True
+    # Platt numbers (1, -1) pull the probability below the raw score.
+    assert body["xray"]["probability"] < body["xray"]["score"]
+    assert body["xray_heatmap_png"]
+
+
+def test_grey_model_input_matches_training_steps():
+    from app.inference.image import preprocess_grey
+
+    tall = Image.new("RGB", (200, 400), (90, 90, 90))
+    pixels = preprocess_grey(tall)
+    assert pixels.shape == (1, 1, 224, 224)
+    assert pixels.dtype == np.float32
+    # Pixels stay 0-255: the model file does its own scaling.
+    assert pixels.max() == 90
+
+
+def test_calibration_is_left_out_when_a_model_has_none():
+    from app.inference.calibration import calibrated
+
+    assert calibrated(0.7, None) is None
+    assert calibrated(0.7, (1.0, 0.0)) == pytest.approx(0.7)
+
+
 def test_phone_photo_gets_a_warning(tiny_models, xray_png):
     body = post({"image_source": "phone_photo"}, {"xray": ("x.png", xray_png, "image/png")}).json()
     assert any("phone photos" in note for note in body["notes"])
@@ -94,7 +125,9 @@ def test_models_are_not_used_under_15(tiny_models, xray_png):
     assert any("aged 15 and over" in note for note in body["notes"])
 
 
-def test_colour_photo_is_refused(tiny_models):
+@pytest.mark.parametrize("models", ["tiny_models", "grey_xray_model"])
+def test_colour_photo_is_refused(models, request):
+    request.getfixturevalue(models)
     buffer = io.BytesIO()
     Image.new("RGB", (100, 100), (255, 0, 0)).save(buffer, format="PNG")
     response = post(files={"xray": ("selfie.png", buffer.getvalue(), "image/png")})

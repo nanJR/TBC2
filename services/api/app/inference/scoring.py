@@ -13,7 +13,14 @@ from PIL import Image, UnidentifiedImageError
 from pydantic import BaseModel, Field
 
 from app.inference.audio import describe, load_one_second, log_mel
-from app.inference.image import MAX_COLOUR_DIFFERENCE, colour_difference, heatmap_png, preprocess
+from app.inference.calibration import calibrated
+from app.inference.image import (
+    MAX_COLOUR_DIFFERENCE,
+    colour_difference,
+    heatmap_png,
+    preprocess,
+    preprocess_grey,
+)
 from app.inference.referral import rescale
 from app.inference.registry import get_model
 
@@ -30,6 +37,12 @@ class ModelScore(BaseModel):
     """One model's score, with what it's allowed to be used for."""
 
     score: float = Field(ge=0, le=1, description="The model's raw score")
+    probability: float | None = Field(
+        default=None,
+        ge=0,
+        le=1,
+        description="Calibrated chance of TB, at the TB share of the training data",
+    )
     flagged: bool = Field(description="True if the score reached the model's own threshold")
     counts_towards_referral: bool = Field(description="False means shown for information only")
     status: str
@@ -108,10 +121,14 @@ def score_xray(upload: UploadFile) -> tuple[ModelScore, str] | None:
         raise HTTPException(status_code=422, detail="Could not read the X-ray image") from error
     if colour_difference(image) > MAX_COLOUR_DIFFERENCE:
         raise HTTPException(status_code=422, detail="This looks like a colour photo, not an X-ray")
-    probabilities, cams = model.run(preprocess(image))
+    # The v1 model wants 3 colour channels; the v2 model wants one grey channel.
+    inputs = preprocess_grey(image) if model.input_kind == "grey_0_255" else preprocess(image)
+    probabilities, cams = model.run(inputs)
     score = float(probabilities.ravel()[0])
+    probability = calibrated(score, model.platt)
     result = ModelScore(
         score=round(score, 4),
+        probability=None if probability is None else round(probability, 4),
         flagged=score >= model.threshold,
         counts_towards_referral=model.counts_towards_referral,
         status=model.status,
