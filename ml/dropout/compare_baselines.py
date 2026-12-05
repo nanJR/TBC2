@@ -54,7 +54,9 @@ def main() -> None:
     model.load_model(CHECKPOINT_DIR / "outcome_weekly.json")
     xgb_scores = model.predict_proba(x[test])[:, 1]
 
-    linear = make_pipeline(StandardScaler(), LogisticRegression(max_iter=2000, class_weight="balanced"))
+    linear = make_pipeline(
+        StandardScaler(), LogisticRegression(max_iter=2000, class_weight="balanced")
+    )
     linear.fit(x[train], labels[train])
     lr_scores = linear.predict_proba(x[test])[:, 1]
 
@@ -64,7 +66,7 @@ def main() -> None:
     y = labels[test]
     results = {
         "warning": "Synthetic data with a rule we wrote. This only shows the pipeline works.",
-        "test_patients": int(len(y)),
+        "test_patients": len(y),
         "bad_outcomes_in_test": int(y.sum()),
         "top_share": TOP_SHARE,
         "xgboost_weekly": {
