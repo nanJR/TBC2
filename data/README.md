@@ -18,7 +18,9 @@ Windows Explorer the folder is `\\wsl.localhost\Ubuntu-24.04\home\panni\code\TBC
 | --- | --- | --- | --- |
 | [Tuberculosis Cough Acoustics Curated Dataset](https://www.kaggle.com/datasets/elffff/tuberculosis-cough-acoustics-curated-dataset) → `Cough_Audio/` | Cough model | Kaggle | 1,267 WAV clips from 198 people, plus CWT scalogram PNGs and `metadata_kaggle.csv`. TB coughs (GeneXpert/culture confirmed) and clinic non-TB coughs come from TBscreen (`PID_*` files); extra healthy coughs come from Coswara (`COSWARA_*`). CC BY 4.0 |
 | [JU-TBv1](https://data.mendeley.com/datasets/g46k8s49hj/3) → `CXR/` | X-ray model | Mendeley Data, DOI 10.17632/g46k8s49hj.3 | 55,336 JPG chest X-rays, TB vs Normal (about 42% TB). Jadavpur University. CC BY 4.0, cite Ghosh and Singh |
-| CODA TB (access requested, not here yet) → `CODA_TB/` | Cough model | CODA TB DREAM Challenge, registration required | 1,105 patients with clinical data; solicited coughs from 1,082 patients (9,772 files, 0.43 GB); longitudinal coughs from 565 patients (714,922 files, 31.6 GB, training only). Check the data terms before use. See `docs/cough-training-runbook.md` |
+| CODA TB → `CODA_TB/` (used on a friend's GPU PC, not stored here) | v2 cough and counter models | CODA TB DREAM Challenge, registration required | 1,105 patients with clinical data; solicited coughs from 1,082 patients (9,772 files, 0.43 GB); longitudinal coughs from 565 patients (714,922 files, 31.6 GB, training only). Check the data terms before use. See `docs/cough-training-runbook.md` |
+| [TBX11K](https://www.kaggle.com/datasets/usmanshams/tbx-11) (used on the GPU PC only) | v2 X-ray model, extra training images | Kaggle | 11,200 chest X-rays incl. TB. Cite Liu et al., CVPR 2020 |
+| Shenzhen and Montgomery (NLM) → `CXR_external/` | Outside X-ray test only, never trained on | NLM | Cite Jaeger et al. 2014. Only 40 Shenzhen images are kept on this laptop |
 | Synthetic patients | Dropout model, dashboard | `data/synthetic/` generator | Built from India TB Report statistics |
 
 All patients in this project are either from these public research datasets
@@ -44,7 +46,11 @@ everything in it. Nothing in `data/raw` is deleted. Cleaned X-ray sizes:
 | val | 2,160 | 3,139 | 5,299 |
 | test | 1,083 | 1,576 | 2,659 |
 
-Near-duplicates (same X-ray, resized or re-saved) are not checked yet.
+Near-duplicates (same X-ray, resized or re-saved) were checked with a perceptual
+hash in v2, but the check doesn't work for chest X-rays (see "v2 results" below).
+
+**Since 5 Dec 2026 the raw JU-TB and Kaggle cough files are deleted from the dev
+laptop** to save disk space. Download them again before running `ml/cxr` or `ml/cough`.
 
 `Cough_Audio/cwt_scalograms/` has the same splits as images. In `train` only,
 each clip appears twice, as `_clean` and `_noisy` (added noise for training).
@@ -92,6 +98,84 @@ EfficientNet-B0 as a fixed feature extractor plus logistic regression, threshold
 - Demo images (grey, 640×640, all scored correctly): TB `tb5494`, `tb184`,
   `tb18989`; Normal `normal4104`, `normal25087`, `normal25333`. Copies are in
   `data/raw/demo/` (git-ignored).
+
+## v2 results (friend's RTX 5070, early Dec 2026)
+
+Trained in `TBC2_training_v2.ipynb` (kept outside the repo). The full numbers are in
+`ml/checkpoints/v2/results_v2.json` (git-ignored). 95% CIs by bootstrap. Thresholds were
+chosen on development data for 90% sensitivity, never on test.
+
+### X-ray
+
+torchxrayvision DenseNet-121 (pretrained on chest X-rays), fine-tuned end to end.
+
+| Run | Trained on | JU-TB test AUROC | Shenzhen AUROC (n=662) | Montgomery AUROC (n=138) |
+| --- | --- | --- | --- | --- |
+| X2 | JU-TB | 0.992 | 0.64 (0.60–0.68) | 0.75 (0.66–0.84) |
+| **X4 (chosen)** | JU-TB + TBX11K | **0.993** (0.989–0.996) | **0.69** (0.65–0.72) | **0.76** (0.66–0.84) |
+| X5 | JU-TB + TBX11K + Shenzhen | | | 0.81 (0.73–0.89) |
+| X6 | JU-TB + TBX11K + Montgomery | | 0.68 (0.64–0.72) | |
+| X7 (labels shuffled, sanity check) | JU-TB + TBX11K | 0.48 | | |
+
+- At X4's own threshold (0.8697): JU-TB test sensitivity 87.5%, specificity 99.0%;
+  Shenzhen 91.1% / **21.8%**; Montgomery 65.5% / 77.5%. Specificity at 90% sensitivity
+  on Shenzhen is 24%, below the 40% WHO asked of CAD products. **No outside set meets the
+  WHO triage target.**
+- X5 and X6 are "leave one hospital out" runs: adding Shenzhen to training helps on
+  Montgomery (0.76 → 0.81), but adding Montgomery doesn't help on Shenzhen.
+- The JU-TB test here is 1,371 images, not 2,659: v2 also dropped near-copies of training images.
+- The shuffled-label run scores 0.48, as it should, so nothing leaks through the pipeline.
+- Grad-CAM: the share of the heatmap that falls on the image border (not the lungs) is
+  16–27% for correct and false-positive calls but 26–46% for missed TB, so when it misses,
+  it is often looking in the wrong place.
+- Say it this way: "0.99 on the same source, 0.69–0.76 on hospitals it never saw.
+  Better than v1 on Montgomery (0.67 → 0.76) but it still doesn't generalise."
+
+**The perceptual-hash near-duplicate check is unreliable.** At a distance of 4 bits or
+less it says 47% of JU-TB val and 48% of test images match a training image, but it also
+says 57% of Shenzhen and 63% of Montgomery images match, and those come from other
+hospitals. Chest X-rays all look alike to a 64-bit hash, so don't quote the JU-TB figure as leakage.
+
+### Counter screen (CODA TB, 7 countries, not India)
+
+People, not clips: development 920 people (247 TB, 5-fold CV), test 162 (44 TB).
+
+| Model | Inputs | Dev CV AUROC | Test AUROC (95% CI) | Test sens / spec |
+| --- | --- | --- | --- | --- |
+| C4 cough only | 5-fold EfficientNet-B0 on log-mel, mean per person | 0.68 | 0.66 (0.57–0.75) | 97.7% / 10.2% |
+| K questions | 9 questions + age, sex (random forest) | 0.74 | 0.76 (0.68–0.84) | 93.2% / 33.9% |
+| K clinical v2 | questions + height, weight, pulse, temperature, BMI | 0.82 | 0.78 (0.70–0.86) | 77.3% / 56.8% |
+| S1 | cough score + questions (logistic regression) | 0.75 | 0.77 (0.68–0.85) | 90.9% / 36.4% |
+| **S2** | cough score + clinical v2 (logistic regression) | 0.81 | **0.79** (0.71–0.87) | 84.1% / 53.4% |
+| C5 (labels shuffled) | cough | | 0.43 | |
+
+- **The cough sound adds little.** S2 (0.79) is close to clinical v2 without any cough
+  (0.78). Weight, pulse, cough duration and fever carry most of the signal.
+- None meets the WHO triage target (90% / 70%) on test. Treat the counter score as a
+  way to set priority, never to rule TB out. Symptoms always go to NAAT.
+- 162 people is small: the CIs are about ±0.08.
+
+### Late fusion (planned for the app)
+
+`posterior odds = prior odds × LR(counter) × LR(X-ray)`, each likelihood ratio capped to
+0.2–10 and worked out against the base rates in development data (counter 26.9% TB,
+X-ray 33.9%). Priority: high ≥ 30%, medium ≥ 10%. This assumes the two tests are
+independent given TB status, which nobody has checked, because no dataset has both
+a cough and an X-ray from the same person.
+
+## Synthetic outcome model (5 Dec 2026)
+
+`ml/dropout/train.py` on 50,000 synthetic patients (India rates: 3.6% died, 2.1% lost to
+follow-up, 1.9% failed). XGBoost, test set 7,500 patients:
+
+| Model | Test AUROC | Share of bad outcomes in the top 10% of scores |
+| --- | --- | --- |
+| Day 1 (start of treatment) | 0.65 | |
+| Weekly (adds missed doses, days on treatment) | 0.68 | 27% |
+
+**This only shows that the pipeline works.** The outcomes come from our own rule in
+`generate_patients.py`, so the model is learning that rule back. Never quote these as
+real-world accuracy.
 
 ## Official figures for calibration
 
@@ -163,10 +247,12 @@ the PIB releases don't state a cohort, so use the report's table for calibration
 ## Synthetic patients
 
 ```bash
-python data/synthetic/generate_patients.py --n 5000
+python data/synthetic/generate_patients.py --n 50000                    # India rates
+python data/synthetic/generate_patients.py --n 50000 --rates karnataka
 ```
 
-This writes `data/processed/synthetic_patients.csv`, which git ignores. The
-rates in the script are placeholders until they are replaced with cited India
-TB Report figures. Dropout labels come from a rule we wrote ourselves, so any
-model accuracy on this data only shows that the pipeline works.
+This writes `data/processed/synthetic_patients.csv`, which git ignores. Outcome
+rates come from the India TB Report table above. Each characteristic in the
+script is marked CITED, DERIVED or PLACEHOLDER; about 10 are still placeholders.
+Outcome labels come from a rule we wrote ourselves, so any model accuracy on this
+data only shows that the pipeline works.
