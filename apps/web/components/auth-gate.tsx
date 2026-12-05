@@ -66,10 +66,23 @@ export function AuthGate({ role, children }: { role: "practitioner" | "asha"; ch
 
     check();
     // Signing in as someone else, or out, anywhere in this browser: check again.
-    const { data: listener } = auth.onAuthStateChange((event) => {
-      if (event === "SIGNED_IN" || event === "SIGNED_OUT" || event === "USER_UPDATED") {
+    // Supabase also sends SIGNED_IN for the *same* person, e.g. when you come back to
+    // this tab. Hiding the page then would wipe whatever you were doing (a half-filled
+    // form, an open case), so we only start over when the person actually changed.
+    let userId: string | null = null;
+    auth.getSession().then(({ data }) => {
+      userId = data.session?.user.id ?? null;
+    });
+    const { data: listener } = auth.onAuthStateChange((event, session) => {
+      const newId = session?.user.id ?? null;
+      const samePerson = newId !== null && newId === userId;
+      userId = newId;
+      if (event === "SIGNED_OUT") {
         setMe(null);
-        check(event === "SIGNED_OUT");
+        check(true);
+      } else if ((event === "SIGNED_IN" && !samePerson) || event === "USER_UPDATED") {
+        setMe(null);
+        check();
       }
     });
     return () => {
