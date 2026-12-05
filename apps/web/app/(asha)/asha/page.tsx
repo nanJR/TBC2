@@ -9,6 +9,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { CalendarDays, ChevronRight } from "lucide-react";
 
+import { BlindSpotMap } from "@/components/asha/blind-spot-map";
 import { CaseDrawer } from "@/components/asha/case-drawer";
 import { PatientDrawer } from "@/components/asha/patient-drawer";
 import { AppFooter } from "@/components/app-footer";
@@ -330,6 +331,8 @@ function AshaPortal() {
             )}
           </Panel>
         </div>
+
+        <BlindSpotMap home={DISTRICT} />
       </main>
       <AppFooter />
 

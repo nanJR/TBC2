@@ -177,6 +177,27 @@ follow-up, 1.9% failed). XGBoost, test set 7,500 patients:
 `generate_patients.py`, so the model is learning that rule back. Never quote these as
 real-world accuracy.
 
+## Karnataka blind-spot map (5 Dec 2026)
+
+`data/blindspot/build_map.py` (standard library only) writes `apps/web/lib/karnataka-blindspots.json`,
+shown at the bottom of the ASHA portal. Inputs live in `data/raw/blindspot/` (git-ignored):
+
+| File | Source | Licence |
+| --- | --- | --- |
+| `district_2018_karnataka.csv` | TB cases notified in 2018 per district: India TB Report 2019, Annexure 1.13 (Central TB Division, MoHFW), as extracted by Siddalingaiah H S, [india-tb-priority-tool](https://github.com/hssling/india-tb-priority-tool) `data/extracted/district_2018.csv` (Karnataka rows) | CC BY 4.0 (derived data) |
+| `population_2011.csv` | Census of India 2011, per district, copied from [Wikipedia's list of districts](https://en.wikipedia.org/wiki/List_of_districts_of_Karnataka). Ballari = Ballari + Vijayanagara (split in 2020). The 30 add up exactly to the state total, 61,095,297 | public |
+| `karnataka.topo.json` | District outlines, Census 2011 boundaries: [indian-district-boundaries](https://github.com/guneetnarula/indian-district-boundaries) `topojson/state-wise/karnataka.json` | MIT |
+
+Method: expected cases = district population × the state's rate (136 per 100,000), so the
+ratio notified ÷ expected is 1.0 for an average district; under 0.75 is marked a possible blind spot
+(the idea follows Pardeshi et al. 2021). Bangalore City and Bangalore Urban are added together to
+match the Census district. Chamarajanagar is at 0.70.
+
+Limits: 2018 cases over 2011 population (growth differs by district); a low ratio can mean missed
+TB or simply less TB; the Lok Sabha answer cited in Phase II (Unstarred Q. 1891, 2 Aug 2024) has an
+annexure heading but no table in the copy the india-tb-priority-tool authors checked, so it is not used.
+No travel-time layer (the raster is too large for this laptop).
+
 ## Official figures for calibration
 
 Use these when replacing placeholder rates. Page numbers are PDF pages.
