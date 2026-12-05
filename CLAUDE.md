@@ -39,7 +39,7 @@ API_PORT=8100 WEB_PORT=3100 ./scripts/dev.sh        # if 8000/3000 are taken
 python data/synthetic/generate_patients.py --n 50000  # -> data/processed/synthetic_patients.csv (stdlib only)
 ```
 
-**Supabase (optional).** With `SUPABASE_SECRET_KEY` in `services/api/.env` and the two `NEXT_PUBLIC_SUPABASE_*` values in `apps/web/.env.local` (see the `.env.example` files), data is saved in Supabase project TBC2 (Mumbai) and login is required. Without them, everything runs in memory with no login (this is how tests and CI run). Schema and grants: `supabase/migrations/`. Demo accounts: `cd services/api && uv run python scripts/create_demo_users.py` (passwords live only in `.env`). `dev.sh` exports `FRONTEND_ORIGIN` (read by `app/config.py` for CORS) and `NEXT_PUBLIC_API_URL` (read by `lib/api.ts`). CI (`.github/workflows/ci.yml`) runs ruff check, ruff format --check and pytest, then `npm run lint` and `npm run build`.
+**Supabase (optional).** With `SUPABASE_SECRET_KEY` in `services/api/.env` and the two `NEXT_PUBLIC_SUPABASE_*` values in `apps/web/.env.local` (see the `.env.example` files), data is saved in Supabase project TBC2 (Mumbai) and login is required. Without them, everything runs in memory with no login (this is how tests and CI run). Schema and grants: `supabase/migrations/`. Demo accounts: `cd services/api && uv run python scripts/create_demo_users.py` (passwords live only in `.env`). Integration ideas and their evidence: `docs/integrations.md`; Phase II → III changes: `docs/phase3-changes.md`. `dev.sh` exports `FRONTEND_ORIGIN` (read by `app/config.py` for CORS) and `NEXT_PUBLIC_API_URL` (read by `lib/api.ts`). CI (`.github/workflows/ci.yml`) runs ruff check, ruff format --check and pytest, then `npm run lint` and `npm run build`.
 
 ## Off-limits
 
@@ -97,3 +97,6 @@ python data/synthetic/generate_patients.py --n 50000  # -> data/processed/synthe
 | Drug-sensitive / drug-resistant | TB regimen types → `Patient.regimen` |
 | TBscreen / Coswara | Clinic TB and non-TB coughs (`PID_*`) / crowdsourced healthy coughs (`COSWARA_*`) → `data/raw/Cough_Audio` |
 | JU-TB | 55k TB/Normal chest X-ray set → `data/raw/CXR` |
+| Late fusion | Joining cough and X-ray by capped likelihood ratios; priority only → `app/inference/fusion.py` |
+| TBC² agent | LangGraph graph that drafts pending suggestions → `app/agent/graph.py`, `POST /actions/draft` |
+| Blind spot | District notifying < 75% of the cases expected at the state rate → `data/blindspot/`, `components/asha/blind-spot-map.tsx` |
