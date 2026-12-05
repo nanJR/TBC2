@@ -14,7 +14,7 @@ are simulated. The cough and X-ray scores come from the real models.
 cd services/api && uv run python ../../demo-kit/build_demo_kit.py
 ```
 
-This copies 6 cough clips and 6 chest X-rays from `data/raw` into `demo-kit/media/`
+This copies 6 cough clips and 10 chest X-rays (6 JU-TB, 4 Shenzhen) from `data/raw` into `demo-kit/media/`
 (git-ignored: the datasets are never re-uploaded, see Credits) and writes the error test
 files into `demo-kit/test-files/` (made by us, committed). From Windows the folder is
 `\\wsl.localhost\Ubuntu-24.04\home\panni\code\TBC2\demo-kit`.
@@ -47,7 +47,8 @@ tabs in one window share one login.
 
 ## 2. Test files and what they give
 
-Checked through the real API with no symptoms and no history ticked (22 Nov 2026).
+Checked through the real API with no symptoms and no history ticked. Coughs: 22 Nov 2026
+(v1 cough model). X-rays: 5 Dec 2026 (v2 X-ray model, DenseNet-121).
 
 | File (`demo-kit/media/`) | Truth | Score shown | Result alone |
 | --- | --- | --- | --- |
@@ -58,11 +59,19 @@ Checked through the real API with no symptoms and no history ticked (22 Nov 2026
 | `cough-5_notTB_low-7.wav` | not TB | 7%, Low | No referral |
 | `cough-6_notTB_false-alarm-91.wav` | not TB | 91%, High | Refer for chest X-ray (**false alarm**) |
 | `xray-1_TB_100.jpg` | TB | 100% | NAAT |
-| `xray-2_TB_99.jpg` | TB | 99% | NAAT |
-| `xray-3_TB_68.jpg` | TB | 68% | NAAT (a less certain read) |
+| `xray-2_TB_93.jpg` | TB | 93% | NAAT |
+| `xray-3_TB_91.jpg` | TB | 91% | NAAT |
 | `xray-4_normal_0.jpg` | normal | 0% | clear |
-| `xray-5_normal_24.jpg` | normal | 24% | clear |
-| `xray-6_normal_20.jpg` | normal | 20% | clear |
+| `xray-5_normal_0.jpg` | normal | 0% | clear |
+| `xray-6_normal_1.jpg` | normal | 1% | clear |
+| `xray-7_shenzhen_TB_99.png` | TB (Shenzhen) | 99% | NAAT |
+| `xray-8_shenzhen_TB_missed-20.png` | TB (Shenzhen) | 20% | clear: **the X-ray model missed it** |
+| `xray-9_shenzhen_normal_false-alarm-97.png` | normal (Shenzhen) | 97% | NAAT (**false alarm**) |
+| `xray-10_shenzhen_normal_29.png` | normal (Shenzhen) | 29% | clear |
+
+xray-1 to 6 are JU-TB test images (the model's own source). xray-7 to 10 come from the
+Shenzhen hospital the model never saw: use them to show honestly that it doesn't
+generalise yet (on Shenzhen it flags most healthy X-rays). NAAT always confirms.
 
 Any symptom ticked (cough > 2 weeks, fever, …) always gives **Refer for NAAT Test**,
 whatever the cough score. A short cough counts too if the person is in a high-risk group.
@@ -97,7 +106,7 @@ JU-TB shortcut (tinted images, image size) explains the result.
    prints; it has the helpline and never says "you have TB").
 3. **ASHA window**: the case is at the top of Forwarded Cases. Open it:
    Reached → **Sputum Sent to TB Unit** (presumptive TB: don't wait for the van) → book a
-   van visit → upload `xray-2_TB_99.jpg` (**99%**) → **Get Combined Risk Score** (99%, NAAT)
+   van visit → upload `xray-2_TB_93.jpg` (**93%**) → **Get Combined Risk Score** (NAAT)
    → NAAT **MTB Detected, RR Not Detected** → Start Treatment (any MO name, PHC Ramapura,
    50–64 kg, tick notified).
 4. **Open Patient**: Month 1 of 6 · Intensive Phase · 2HRZE/4HRE. Record **Today's Dose:
@@ -156,8 +165,8 @@ step: upload `error_colour-photo.jpg`.
 - **X-ray (v2, DenseNet-121 fine-tuned on JU-TB + TBX11K)**: AUROC 0.99 on the
   same-source JU-TB test (87.5% sensitivity, 99.0% specificity). **Outside test** (other
   hospitals, never trained on): Shenzhen AUROC 0.69 (n = 662), Montgomery 0.76 (n = 138),
-  so it still doesn't generalise: on Shenzhen it flags most healthy X-rays. Use the JU-TB
-  demo images below. Details: `data/README.md`.
+  so it still doesn't generalise: on Shenzhen it flags most healthy X-rays (xray-9 shows
+  one). Use the JU-TB images for the main journey. Details: `data/README.md`.
 - **Cough**: clinic-only (TBscreen) cross-validated AUROC 0.67. It may only add an X-ray,
   never a NAAT (scenarios B and D show why). Next: retrain on CODA TB once access arrives.
 - **Combined score**: the higher of the two rescaled scores, a simple rule, not a trained

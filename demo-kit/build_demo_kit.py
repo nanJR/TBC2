@@ -32,11 +32,16 @@ MEDIA = [
     ("cough-5_notTB_low-7.wav", "Cough_Audio/audio_wav/test/Healthy/PID_26C_12_codec_0.wav"),
     ("cough-6_notTB_false-alarm-91.wav", "Cough_Audio/audio_wav/test/Healthy/PID_10C_11_codec.wav"),
     ("xray-1_TB_100.jpg", "CXR/test/tb/tb184.jpg"),
-    ("xray-2_TB_99.jpg", "CXR/test/tb/tb5494.jpg"),
-    ("xray-3_TB_68.jpg", "CXR/test/tb/tb18989.jpg"),
+    ("xray-2_TB_93.jpg", "CXR/test/tb/tb5494.jpg"),
+    ("xray-3_TB_91.jpg", "CXR/test/tb/tb18989.jpg"),
     ("xray-4_normal_0.jpg", "CXR/test/Normal/normal4104.jpg"),
-    ("xray-5_normal_24.jpg", "CXR/test/Normal/normal25087.jpg"),
-    ("xray-6_normal_20.jpg", "CXR/test/Normal/normal25333.jpg"),
+    ("xray-5_normal_0.jpg", "CXR/test/Normal/normal25087.jpg"),
+    ("xray-6_normal_1.jpg", "CXR/test/Normal/normal25333.jpg"),
+    # Shenzhen (another hospital the model never saw): shows where it fails.
+    ("xray-7_shenzhen_TB_99.png", "CXR_external/shenzhen/tb/CHNCXR_0359_1.png"),
+    ("xray-8_shenzhen_TB_missed-20.png", "CXR_external/shenzhen/tb/CHNCXR_0455_1.png"),
+    ("xray-9_shenzhen_normal_false-alarm-97.png", "CXR_external/shenzhen/Normal/CHNCXR_0001_0.png"),
+    ("xray-10_shenzhen_normal_29.png", "CXR_external/shenzhen/Normal/CHNCXR_0065_0.png"),
 ]
 
 
