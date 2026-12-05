@@ -1,0 +1,94 @@
+{
+  "warning": "Synthetic data with a rule we wrote. This only shows the pipeline works.",
+  "patients": 50000,
+  "start": {
+    "features": [
+      "age",
+      "is_male",
+      "is_private_sector",
+      "is_drug_resistant",
+      "distance_to_clinic_km",
+      "alcohol_use",
+      "tobacco_use",
+      "diabetes",
+      "hiv",
+      "underweight",
+      "previously_treated",
+      "has_phone",
+      "side_effects",
+      "depression",
+      "work_conflict",
+      "migrant",
+      "poor_tb_understanding",
+      "low_education",
+      "low_provider_support",
+      "medicine_stockout",
+      "poor_contact_details",
+      "high_volume_centre",
+      "nutrition_payment_delayed",
+      "home_visit_done"
+    ],
+    "test": {
+      "n": 7500,
+      "adverse_rate": 0.0792,
+      "auroc": 0.6488,
+      "average_precision": 0.1522,
+      "share_of_adverse_outcomes_in_top_10_percent": 0.2138,
+      "precision_in_top_10_percent": 0.1693,
+      "auroc_died": 0.6598,
+      "auroc_lost_to_follow_up": 0.6619,
+      "auroc_failed": 0.6076
+    },
+    "test_drug_resistant_only": {
+      "n": 151,
+      "adverse_rate": 0.2715,
+      "auroc": 0.6058
+    }
+  },
+  "weekly": {
+    "features": [
+      "age",
+      "is_male",
+      "is_private_sector",
+      "is_drug_resistant",
+      "distance_to_clinic_km",
+      "alcohol_use",
+      "tobacco_use",
+      "diabetes",
+      "hiv",
+      "underweight",
+      "previously_treated",
+      "has_phone",
+      "side_effects",
+      "depression",
+      "work_conflict",
+      "migrant",
+      "poor_tb_understanding",
+      "low_education",
+      "low_provider_support",
+      "medicine_stockout",
+      "poor_contact_details",
+      "high_volume_centre",
+      "nutrition_payment_delayed",
+      "home_visit_done",
+      "doses_missed_last_4_weeks",
+      "days_on_treatment"
+    ],
+    "test": {
+      "n": 7500,
+      "adverse_rate": 0.0792,
+      "auroc": 0.6792,
+      "average_precision": 0.2079,
+      "share_of_adverse_outcomes_in_top_10_percent": 0.2727,
+      "precision_in_top_10_percent": 0.216,
+      "auroc_died": 0.6499,
+      "auroc_lost_to_follow_up": 0.788,
+      "auroc_failed": 0.6111
+    },
+    "test_drug_resistant_only": {
+      "n": 151,
+      "adverse_rate": 0.2715,
+      "auroc": 0.6419
+    }
+  }
+}

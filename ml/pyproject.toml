@@ -15,6 +15,7 @@ dependencies = [
     "joblib>=1.4",
     "onnx>=1.17",
     "onnxruntime>=1.20",
+    "xgboost>=2.1",
 ]
 
 [dependency-groups]
