@@ -29,6 +29,7 @@ from datetime import date, datetime, time, timedelta
 
 from app.config import settings
 from app.inference.dropout import score_patient
+from app.inference.fusion import BAND_OF_PRIORITY, fuse
 from app.inference.referral import decide
 from app.inference.scoring import band_of
 from app.schemas import (
@@ -535,8 +536,9 @@ def _seed_counter_and_cases(seed: int = 5) -> None:
         )
         if step == "xray_done":
             continue
-        case.combined_risk = max(case.xray_risk, case.cough_risk or 0)
-        case.combined_band = band_of(case.combined_risk)
+        case.fusion = fuse(case.cough_risk, case.xray_risk)
+        case.combined_risk = case.fusion.posterior
+        case.combined_band = BAND_OF_PRIORITY[case.fusion.priority]
         case.combined_action = "naat"
         case.combined_reasons = ["Chest X-ray risk is high."]
         case.status = "risk_combined"

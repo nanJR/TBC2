@@ -14,6 +14,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from app.inference.fusion import FusionResult
 from app.inference.referral import NextStep, Symptom, Vulnerability
 from app.inference.scoring import RiskBand
 
@@ -245,8 +246,13 @@ class Case(BaseModel):
     xray_source: Literal["upload", "van_reading"] | None = None
     xray_risk: float | None = Field(default=None, description="0-1, the threshold sits at 0.5")
     van_reading: Literal["normal", "abnormal"] | None = None
-    combined_risk: float | None = None
-    combined_band: RiskBand | None = None
+    combined_risk: float | None = Field(
+        default=None, description="Fused chance of TB, 0-1 (late fusion; sets priority only)"
+    )
+    combined_band: RiskBand | None = Field(
+        default=None, description="From the fused priority: routine=low, medium=moderate, high"
+    )
+    fusion: FusionResult | None = None
     combined_action: NextStep | None = None
     combined_reasons: list[str] = []
     naat_result: NaatResult | None = None

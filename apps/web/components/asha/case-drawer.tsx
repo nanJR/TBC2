@@ -21,6 +21,7 @@ import {
   startTreatment,
   uploadCaseXray,
   type Case,
+  type FusionResult,
   type NaatResult,
   type VanSlot,
   type WeightBand,
@@ -88,6 +89,21 @@ function RiskBlock({ label, risk, band }: { label: string; risk: number | null; 
           {BAND[band].label}
         </Pill>
       )}
+    </div>
+  );
+}
+
+// The sums behind the fused chance, so the ASHA or an evaluator can check them.
+const PRIORITY = { high: "High Priority", medium: "Medium Priority", routine: "Routine" };
+
+function FusionSums({ f }: { f: FusionResult }) {
+  return (
+    <div className="text-muted-foreground flex flex-col gap-1 text-xs">
+      <p>
+        <b className="text-foreground">{PRIORITY[f.priority]}</b> · before tests {percent(f.prior)} · cough ×
+        {f.lr_cough} · X-ray ×{f.lr_xray} → {percent(f.posterior)}
+      </p>
+      <p>{f.note}</p>
     </div>
   );
 }
@@ -329,7 +345,8 @@ export function CaseDrawer(props: {
             </Button>
           ) : (
             <div className="border-primary/25 bg-accent flex flex-col gap-2 rounded-xl border p-4">
-              <RiskBlock label="Combined Risk" risk={c.combined_risk} band={c.combined_band} />
+              <RiskBlock label="Chance of TB (Fused)" risk={c.combined_risk} band={c.combined_band} />
+              {c.fusion && <FusionSums f={c.fusion} />}
               <p className="font-semibold">{ACTION[c.combined_action].title}</p>
               <ul className="text-sm">
                 {c.combined_reasons.map((r) => (

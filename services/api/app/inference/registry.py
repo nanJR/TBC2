@@ -38,10 +38,22 @@ class LoadedModel:
     input_kind: str = "features168"
     # Two numbers that turn the raw score into a probability (Platt calibration), if known.
     platt: tuple[float, float] | None = None
+    # TB share of the data the calibration was fitted on; fusion.py compares against it.
+    base_rate: float | None = None
 
     def run(self, inputs: np.ndarray) -> list[np.ndarray]:
         name = self.session.get_inputs()[0].name
         return self.session.run(None, {name: inputs})
+
+
+def _base_rate(meta: dict) -> float | None:
+    """model.json's base_rate, else the TB share of its main test set, else unknown."""
+    if meta.get("base_rate") is not None:
+        return float(meta["base_rate"])
+    test = meta.get("test_results", {}).get("test")
+    if test and test.get("n"):
+        return test["n_tb"] / test["n"]
+    return None
 
 
 @lru_cache
@@ -59,5 +71,6 @@ def get_model(task: Task) -> LoadedModel | None:
         note=meta["note"],
         input_kind=meta.get("input_kind", "rgb_imagenet" if task == "xray" else "features168"),
         platt=tuple(meta["platt"]) if meta.get("platt") else None,
+        base_rate=_base_rate(meta),
         session=ort.InferenceSession(folder / "model.onnx", providers=["CPUExecutionProvider"]),
     )

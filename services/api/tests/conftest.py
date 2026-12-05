@@ -3,6 +3,7 @@
 Their scores mean nothing. They only prove the wiring works.
 """
 
+import copy
 import json
 
 import numpy as np
@@ -10,6 +11,7 @@ import onnx
 import pytest
 from onnx import TensorProto, helper
 
+from app import mock_data
 from app.config import settings
 from app.inference.registry import get_model
 
@@ -162,3 +164,14 @@ def xray_png():
     buffer = io.BytesIO()
     Image.new("L", (300, 200), 128).save(buffer, format="PNG")
     return buffer.getvalue()
+
+
+@pytest.fixture(autouse=True)
+def clean_store():
+    """Undo everything a test adds or changes, so tests don't affect each other."""
+    stores = [mock_data.SCREENINGS, mock_data.CASES, mock_data.PATIENTS, mock_data.VAN_SLOTS]
+    saved = [copy.deepcopy(store) for store in stores]
+    yield
+    for store, before in zip(stores, saved, strict=True):
+        store.clear()
+        store.update(before)

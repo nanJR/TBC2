@@ -13,14 +13,15 @@ The X-ray image is scored in memory and never stored.
 """
 
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, File, HTTPException, UploadFile
 from pydantic import BaseModel, Field
 
 from app import db
+from app.inference.fusion import BAND_OF_PRIORITY, fuse
 from app.inference.referral import decide
-from app.inference.scoring import ModelScore, band_of, risk_of, score_xray
+from app.inference.scoring import ModelScore, risk_of, score_xray
 from app.mock_data import CASES, VAN_SLOTS, start_treatment
 from app.schemas import (
     Case,
@@ -46,10 +47,18 @@ def van_slots(district: str | None = None) -> list[VanSlot]:
 
 
 @router.get("/cases", response_model=list[Case])
-def list_cases(district: str | None = None) -> list[Case]:
-    """Newest first."""
+def list_cases(
+    district: str | None = None, sort: Literal["newest", "priority"] = "newest"
+) -> list[Case]:
+    """Newest first, or by fused chance of TB (highest first; cases not yet combined last)."""
     cases = [c for c in CASES.values() if district in (None, c.district)]
-    return sorted(cases, key=lambda c: c.forwarded_at, reverse=True)
+    newest = sorted(cases, key=lambda c: c.forwarded_at, reverse=True)
+    if sort == "priority":
+        # sorted() keeps the newest-first order among cases with the same score.
+        return sorted(
+            newest, key=lambda c: -1 if c.combined_risk is None else c.combined_risk, reverse=True
+        )
+    return newest
 
 
 def _case(case_id: str, *allowed: str) -> Case:
@@ -148,17 +157,16 @@ def van_reading(case_id: str, body: VanReadingIn) -> Case:
 
 @router.post("/cases/{case_id}/combine", response_model=Case)
 def combine(case_id: str) -> Case:
-    """One combined risk from the counter's cough score and the X-ray.
+    """Join the counter's cough score and the X-ray by late fusion (app/inference/fusion.py).
 
-    The number is the higher of the two scores (each rescaled so its threshold is 0.5):
-    a simple rule, not a trained model. The next step still follows the programme
-    rules: symptoms always mean a NAAT, and a high X-ray risk adds one.
+    The fused chance of TB sets the priority only. The next step still follows the
+    programme rules: symptoms always mean a NAAT, and a high X-ray risk adds one.
     """
     case = _case(case_id, "xray_done")
     xray_flagged = (case.xray_risk or 0) >= 0.5 or case.van_reading == "abnormal"
-    scores = [r for r in (case.cough_risk, case.xray_risk) if r is not None]
-    case.combined_risk = max(scores) if scores else None
-    case.combined_band = band_of(case.combined_risk)
+    case.fusion = fuse(case.cough_risk, case.xray_risk, case.van_reading)
+    case.combined_risk = case.fusion.posterior
+    case.combined_band = BAND_OF_PRIORITY[case.fusion.priority]
     case.combined_action, case.combined_reasons = decide(
         set(case.symptoms),
         set(case.history),

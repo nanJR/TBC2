@@ -121,6 +121,17 @@ export type Screening = {
 
 // ---- ASHA: /cases, /van-slots, /overview ----
 
+// Late fusion of the cough score and the X-ray (services/api/app/inference/fusion.py).
+// Sets priority only; the next step still follows the programme rules.
+export type FusionResult = {
+  prior: number; // chance of TB before the tests (a placeholder setting)
+  lr_cough: number; // likelihood ratio; 1 = missing or told nothing
+  lr_xray: number;
+  posterior: number; // chance of TB after both tests, 0-1
+  priority: "high" | "medium" | "routine";
+  note: string;
+};
+
 export type CaseStatus =
   | "new"
   | "contacted"
@@ -173,8 +184,9 @@ export type Case = {
   xray_source: "upload" | "van_reading" | null;
   xray_risk: number | null;
   van_reading: "normal" | "abnormal" | null;
-  combined_risk: number | null;
-  combined_band: RiskBand | null;
+  combined_risk: number | null; // fused chance of TB, 0-1
+  combined_band: RiskBand | null; // from the fused priority
+  fusion?: FusionResult | null;
   combined_action: NextStep | null;
   combined_reasons: string[];
   naat_result: NaatResult | null;
@@ -373,7 +385,14 @@ const inDistrict = (district?: string) =>
 export const getOverview = (district?: string) =>
   getJson<Overview>(`/overview${inDistrict(district)}`);
 
-export const getCases = (district?: string) => getJson<Case[]>(`/cases${inDistrict(district)}`);
+// sort "priority": highest fused chance of TB first; cases not yet combined come last.
+export const getCases = (district?: string, sort: "newest" | "priority" = "newest") => {
+  const query = new URLSearchParams();
+  if (district) query.set("district", district);
+  if (sort !== "newest") query.set("sort", sort);
+  const qs = query.toString();
+  return getJson<Case[]>(`/cases${qs ? `?${qs}` : ""}`);
+};
 
 export const getVanSlots = (district?: string) =>
   getJson<VanSlot[]>(`/van-slots${inDistrict(district)}`);

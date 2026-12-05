@@ -21,6 +21,10 @@ class Settings(BaseSettings):
     # Set your own in .env; this default is only for local development.
     abha_hash_key: str = "dev-only-change-me"
 
+    # Late fusion (app/inference/fusion.py): the chance of TB before any test, among people
+    # an ASHA follows up. PLACEHOLDER: TB share among people sent for testing; cite before quoting.
+    fusion_prior: float = 0.10
+
     # Supabase (Mumbai). Leave these empty and everything stays in memory, with no login:
     # that's how the tests run, and a fallback if the network fails during a demo.
     # The secret key is a server-only key that bypasses row-level security. Never put it

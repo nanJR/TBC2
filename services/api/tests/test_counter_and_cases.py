@@ -1,8 +1,5 @@
 """Counter screening → manual forward → ASHA case steps → treatment → daily tracking."""
 
-import copy
-
-import pytest
 from fastapi.testclient import TestClient
 
 from app import mock_data
@@ -11,17 +8,6 @@ from app.main import app
 client = TestClient(app)
 
 PERSON = {"age": 40, "sex": "F", "district": "Chamarajanagar", "symptoms": ["cough_over_2_weeks"]}
-
-
-@pytest.fixture(autouse=True)
-def clean_store():
-    """Undo everything a test adds or changes, so tests don't affect each other."""
-    stores = [mock_data.SCREENINGS, mock_data.CASES, mock_data.PATIENTS, mock_data.VAN_SLOTS]
-    saved = [copy.deepcopy(store) for store in stores]
-    yield
-    for store, before in zip(stores, saved, strict=True):
-        store.clear()
-        store.update(before)
 
 
 def screen(cough_wav=None, **changes):
