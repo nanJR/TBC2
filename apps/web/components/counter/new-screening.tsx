@@ -83,6 +83,28 @@ function Section(props: { step: number; title: string; hint?: string; children: 
 
 const field = "bg-card rounded-lg border px-3 py-2 text-sm outline-none focus:border-primary";
 
+/** A small label above a box. `required` adds a red star, the usual sign for "must fill in". */
+function FieldLabel(props: {
+  text: string;
+  required?: boolean;
+  className?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <label className={cn("flex flex-col gap-1", props.className)}>
+      <span className="text-muted-foreground text-xs font-medium">
+        {props.text}
+        {props.required && (
+          <span className="text-destructive ml-0.5" aria-hidden>
+            *
+          </span>
+        )}
+      </span>
+      {props.children}
+    </label>
+  );
+}
+
 export function NewScreening(props: {
   districts: string[];
   onScreened: (result: ScreenResult, request: ScreenRequest) => void;
@@ -104,8 +126,12 @@ export function NewScreening(props: {
   const [error, setError] = useState<string | null>(null);
 
   const ageNumber = Number(age);
-  const ageIsValid = age !== "" && Number.isInteger(ageNumber) && ageNumber >= 0 && ageNumber <= 120;
-  const ready = ageIsValid && sex !== "" && district !== "" && cough !== null;
+  const ageIsValid =
+    age !== "" && Number.isInteger(ageNumber) && ageNumber >= 0 && ageNumber <= 120;
+  // Once the person agrees to share their ABHA record, the number becomes required:
+  // ticking the box without a full number would mean nothing to fetch.
+  const abhaIsValid = !abhaConsent || abha.length === 17;
+  const ready = ageIsValid && sex !== "" && district !== "" && abhaIsValid && cough !== null;
 
   async function fetchHistory() {
     setError(null);
@@ -178,14 +204,17 @@ export function NewScreening(props: {
   return (
     <div className="flex flex-col gap-5">
       <Section step={1} title="ABHA Health Record" hint="Optional. Fills in the details below.">
-        <input
-          value={abha}
-          onChange={(e) => setAbha(formatAbha(e.target.value))}
-          inputMode="numeric"
-          placeholder="ABHA number, e.g. 91-5528-7340-1196"
-          aria-label="ABHA number"
-          className={field}
-        />
+        <FieldLabel text="ABHA Number" required={abhaConsent}>
+          <input
+            value={abha}
+            onChange={(e) => setAbha(formatAbha(e.target.value))}
+            inputMode="numeric"
+            placeholder="e.g. 91-5528-7340-1196"
+            required={abhaConsent}
+            aria-invalid={abhaConsent && abha.length > 0 && !abhaIsValid}
+            className={field}
+          />
+        </FieldLabel>
         <label className="flex items-start gap-2 text-sm">
           <input
             type="checkbox"
@@ -219,39 +248,45 @@ export function NewScreening(props: {
       <Section step={2} title="Person and Medical History">
         {/* Flexible row: the district box takes the leftover width so long names fit. */}
         <div className="flex flex-wrap gap-2">
-          <input
-            type="number"
-            inputMode="numeric"
-            min={0}
-            max={120}
-            value={age}
-            onChange={(e) => setAge(e.target.value)}
-            placeholder="Age"
-            aria-label="Age in years"
-            className={`${field} w-20`}
-          />
-          <select
-            value={sex}
-            onChange={(e) => setSex(e.target.value as Sex | "")}
-            aria-label="Sex"
-            className={`${field} w-28`}
-          >
-            <option value="">Sex</option>
-            <option value="F">Female</option>
-            <option value="M">Male</option>
-          </select>
-          <select
-            value={district}
-            onChange={(e) => setDistrict(e.target.value)}
-            aria-label="District"
-            className={`${field} min-w-40 flex-1`}
-          >
-            {props.districts.map((d) => (
-              <option key={d} value={d}>
-                {d}
-              </option>
-            ))}
-          </select>
+          <FieldLabel text="Age" required className="w-20">
+            <input
+              type="number"
+              inputMode="numeric"
+              min={0}
+              max={120}
+              value={age}
+              onChange={(e) => setAge(e.target.value)}
+              placeholder="Years"
+              required
+              className={field}
+            />
+          </FieldLabel>
+          <FieldLabel text="Sex" required className="w-28">
+            <select
+              value={sex}
+              onChange={(e) => setSex(e.target.value as Sex | "")}
+              required
+              className={field}
+            >
+              <option value="">Choose</option>
+              <option value="F">Female</option>
+              <option value="M">Male</option>
+            </select>
+          </FieldLabel>
+          <FieldLabel text="Place" required className="min-w-40 flex-1">
+            <select
+              value={district}
+              onChange={(e) => setDistrict(e.target.value)}
+              required
+              className={field}
+            >
+              {props.districts.map((d) => (
+                <option key={d} value={d}>
+                  {d}
+                </option>
+              ))}
+            </select>
+          </FieldLabel>
         </div>
         <Chips options={HISTORY} selected={history} onChange={setHistory} />
         <label className="flex items-center gap-2 text-sm">
@@ -265,7 +300,7 @@ export function NewScreening(props: {
         </label>
       </Section>
 
-      <Section step={3} title="Symptoms" hint="Ask about each one.">
+      <Section step={3} title="Symptoms">
         <Chips options={SYMPTOMS} selected={symptoms} onChange={setSymptoms} />
       </Section>
 
