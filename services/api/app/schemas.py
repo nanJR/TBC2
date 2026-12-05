@@ -95,6 +95,10 @@ class RiskEntry(BaseModel):
     isoscreen_every_days: int | None = Field(
         description="14 for high-risk patients, 30 for others, None if there is no isoniazid"
     )
+    model: str | None = Field(
+        default=None,
+        description="Model version that scored this patient; None = the rule-based stand-in",
+    )
     is_mock: bool
 
 

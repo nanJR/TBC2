@@ -251,6 +251,7 @@ export type RiskEntry = {
   reasons: string[];
   ladder_step: LadderStep;
   isoscreen_every_days: number | null; // null when the regimen has no isoniazid
+  model?: string | null; // version of the model that scored this; null = the rule-based stand-in
   is_mock: boolean;
 };
 

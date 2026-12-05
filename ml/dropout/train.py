@@ -8,9 +8,11 @@ Then, from the ml/ folder:
 "Adverse outcome" means the patient died, was lost to follow-up or failed treatment. We predict
 all three, because in the India TB Report more patients die than are lost to follow-up.
 
-Two models are trained:
+Three models are trained:
 - start: what's known on the first day of treatment (as India's PATO tool does).
 - weekly: the same, plus doses missed so far and how long they've been on treatment.
+- app: the weekly model, but only with the 11 facts the web app records about a patient.
+  export/export_dropout.py packs it for the server.
 
 These outcomes are rare (about 8%), so a model can look accurate by predicting that everybody
 does well. So we also report precision-recall and how many cases are in the top 10% of scores,
@@ -27,7 +29,7 @@ from pathlib import Path
 
 import numpy as np
 import xgboost as xgb
-from features import START_FEATURES, WEEKLY_FEATURES, load_patients, to_matrix
+from features import APP_FEATURES, START_FEATURES, WEEKLY_FEATURES, load_patients, to_matrix
 from sklearn.metrics import average_precision_score, roc_auc_score
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -76,7 +78,11 @@ def main() -> None:
         "warning": "Synthetic data with a rule we wrote. This only shows the pipeline works.",
         "patients": len(rows),
     }
-    for name, features in (("start", START_FEATURES), ("weekly", WEEKLY_FEATURES)):
+    for name, features in (
+        ("start", START_FEATURES),
+        ("weekly", WEEKLY_FEATURES),
+        ("app", APP_FEATURES),
+    ):
         x = to_matrix(rows, features)
         model = xgb.XGBClassifier(
             n_estimators=500,

@@ -90,5 +90,36 @@
       "adverse_rate": 0.2715,
       "auroc": 0.6419
     }
+  },
+  "app": {
+    "features": [
+      "age",
+      "is_male",
+      "is_drug_resistant",
+      "distance_to_clinic_km",
+      "alcohol_use",
+      "underweight",
+      "previously_treated",
+      "has_phone",
+      "side_effects",
+      "doses_missed_last_4_weeks",
+      "days_on_treatment"
+    ],
+    "test": {
+      "n": 7500,
+      "adverse_rate": 0.0792,
+      "auroc": 0.6627,
+      "average_precision": 0.2013,
+      "share_of_adverse_outcomes_in_top_10_percent": 0.2609,
+      "precision_in_top_10_percent": 0.2067,
+      "auroc_died": 0.6326,
+      "auroc_lost_to_follow_up": 0.7626,
+      "auroc_failed": 0.6074
+    },
+    "test_drug_resistant_only": {
+      "n": 151,
+      "adverse_rate": 0.2715,
+      "auroc": 0.6419
+    }
   }
 }

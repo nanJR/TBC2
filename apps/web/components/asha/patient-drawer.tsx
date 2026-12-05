@@ -129,6 +129,16 @@ export function PatientDrawer(props: {
         ) : (
           <p className="text-muted-foreground text-sm">No Risk Factors Recorded</p>
         )}
+        {entry.model ? (
+          <p className="text-muted-foreground text-xs">
+            Scored by an XGBoost model trained on synthetic patients, with the facts that pushed the
+            score up listed first. It shows how the pipeline works, not real-world accuracy.
+          </p>
+        ) : (
+          <p className="text-muted-foreground text-xs">
+            Scored by a simple points rule, a stand-in until the model is installed.
+          </p>
+        )}
         {!p.gets_nutrition_support && p.undernourished && (
           <p className="text-wait text-sm">
             Undernourished and not receiving Ni-kshay Poshan Yojana: help them add bank details at the PHC.

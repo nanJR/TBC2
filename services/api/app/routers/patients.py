@@ -3,7 +3,7 @@
 from fastapi import APIRouter, HTTPException, Query
 
 from app import db
-from app.mock_data import PATIENTS, TODAY, mock_risk, record_dose
+from app.mock_data import PATIENTS, TODAY, record_dose, risk_this_week
 from app.schemas import DoseIn, IsoScreenIn, IsoScreenTest, Patient, RiskEntry
 
 router = APIRouter(tags=["patients"])
@@ -33,7 +33,7 @@ def log_dose(patient_id: str, body: DoseIn) -> RiskEntry:
         raise HTTPException(status_code=409, detail="Today's dose is already recorded")
     record_dose(patient, body.status)
     db.save_patient(patient)
-    return mock_risk(patient)
+    return risk_this_week(patient)
 
 
 @router.post("/patients/{patient_id}/isoscreen", response_model=RiskEntry)
@@ -52,7 +52,7 @@ def log_isoscreen(patient_id: str, body: IsoScreenIn) -> RiskEntry:
         )
     )
     db.save_patient(patient)
-    return mock_risk(patient)
+    return risk_this_week(patient)
 
 
 @router.get("/risk/weekly", response_model=list[RiskEntry])
@@ -60,6 +60,6 @@ def weekly_risk(
     limit: int = Query(default=20, ge=1, le=500), district: str | None = None
 ) -> list[RiskEntry]:
     """Patients most likely to stop treatment this week, highest risk first."""
-    entries = [mock_risk(p) for p in PATIENTS.values() if district in (None, p.district)]
+    entries = [risk_this_week(p) for p in PATIENTS.values() if district in (None, p.district)]
     entries.sort(key=lambda e: e.risk_score, reverse=True)
     return entries[:limit]

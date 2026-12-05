@@ -28,6 +28,7 @@ import random
 from datetime import date, datetime, time, timedelta
 
 from app.config import settings
+from app.inference.dropout import score_patient
 from app.inference.referral import decide
 from app.inference.scoring import band_of
 from app.schemas import (
@@ -242,6 +243,41 @@ def mock_risk(p: Patient) -> RiskEntry:
     )
 
 
+def risk_this_week(p: Patient) -> RiskEntry:
+    """This week's risk: the XGBoost model from ml/dropout if installed, else mock_risk().
+
+    Two checks always come first, whatever the model says, because they are direct signs
+    that doses are being missed: an IsoScreen test with no isoniazid (always high risk) and
+    a run of days with no dose (the missed-dose ladder).
+    Either way the result stays is_mock: the model learned from synthetic patients.
+    """
+    scored = score_patient(p, HIGH_RISK_SCORE)
+    if scored is None:
+        return mock_risk(p)
+    score, model_reasons, version = scored
+    reasons = []
+    missing = last_inh_missing(p)
+    if missing:
+        reasons.append(f"IsoScreen: no isoniazid on day {missing.day_on_treatment}")
+        score = max(score, HIGH_RISK_SCORE)
+    if p.missed_in_a_row >= CALL_AFTER_MISSED_DAYS:
+        reasons.append(f"no dose for {p.missed_in_a_row} days")
+        # The model's "missed N of 28 doses" says the same thing less directly.
+        model_reasons = [r for r in model_reasons if not r.startswith("missed ")]
+    reasons.extend(model_reasons)
+    high_risk = score >= HIGH_RISK_SCORE
+    tests_isoniazid = p.regimen == "drug-sensitive"
+    return RiskEntry(
+        patient=p,
+        risk_score=round(min(score, 0.99), 2),
+        reasons=reasons[:3],
+        ladder_step=ladder_step(p),
+        isoscreen_every_days=(14 if high_risk else 30) if tests_isoniazid else None,
+        model=version,
+        is_mock=True,
+    )
+
+
 def _draft_action(action_id: int, entry: RiskEntry) -> Action:
     """Stand-in for the TBC² agent: pick one next step with simple rules.
 
@@ -289,7 +325,7 @@ _top = [
     entry
     for district in DISTRICTS
     for entry in sorted(
-        (mock_risk(p) for p in PATIENTS.values() if p.district == district),
+        (risk_this_week(p) for p in PATIENTS.values() if p.district == district),
         key=lambda e: -e.risk_score,
     )[:3]
 ]

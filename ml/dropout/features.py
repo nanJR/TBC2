@@ -35,6 +35,21 @@ START_FEATURES = [
     *_YES_NO,
 ]
 WEEKLY_FEATURES = [*START_FEATURES, "doses_missed_last_4_weeks", "days_on_treatment"]
+# Only the facts the web app's patient records hold, so the app can score its own patients
+# (services/api/app/inference/dropout.py maps each one from a Patient).
+APP_FEATURES = [
+    "age",
+    "is_male",
+    "is_drug_resistant",
+    "distance_to_clinic_km",
+    "alcohol_use",
+    "underweight",
+    "previously_treated",
+    "has_phone",
+    "side_effects",
+    "doses_missed_last_4_weeks",
+    "days_on_treatment",
+]
 
 # What a health worker sees as the reason. Facts that aren't listed (such as sex) are never
 # shown as a reason, because they aren't something a person could act on.
