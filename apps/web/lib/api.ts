@@ -459,5 +459,15 @@ export const recordIsoScreen = (
 
 export const getActions = () => getJson<Action[]>("/actions");
 
+// One run of the TBC² agent (services/api/app/agent/graph.py). Everything it drafts is
+// pending; nothing is sent until a person approves it.
+export type AgentRun = {
+  drafted: Action[];
+  skipped: { patient_id: string; why: string }[];
+};
+
+export const runAgent = (district: string) =>
+  postJson<AgentRun>(`/actions/draft?district=${encodeURIComponent(district)}`);
+
 export const decideAction = (id: number, decision: "approve" | "reject") =>
   postJson<Action>(`/actions/${id}/${decision}`);

@@ -54,10 +54,10 @@ def test_drug_resistant_patients_get_no_isoscreen_tests():
 
 def test_every_drafted_action_starts_pending_with_a_reason():
     # Read the in-memory store directly: other tests may already have decided some.
-    from app.mock_data import _draft_action, _top
+    from app.mock_data import _top, draft_action
 
     for i, entry in enumerate(_top, start=1):
-        action = _draft_action(i, entry)
+        action = draft_action(i, entry)
         assert action.status == "pending"
         assert action.reason
 

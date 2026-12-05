@@ -169,7 +169,13 @@ def xray_png():
 @pytest.fixture(autouse=True)
 def clean_store():
     """Undo everything a test adds or changes, so tests don't affect each other."""
-    stores = [mock_data.SCREENINGS, mock_data.CASES, mock_data.PATIENTS, mock_data.VAN_SLOTS]
+    stores = [
+        mock_data.SCREENINGS,
+        mock_data.CASES,
+        mock_data.PATIENTS,
+        mock_data.VAN_SLOTS,
+        mock_data.ACTIONS,
+    ]
     saved = [copy.deepcopy(store) for store in stores]
     yield
     for store, before in zip(stores, saved, strict=True):

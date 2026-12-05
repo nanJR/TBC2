@@ -25,6 +25,7 @@ import {
   getOverview,
   getVanSlots,
   getWeeklyRisk,
+  runAgent,
   type Action,
   type Case,
   type Overview,
@@ -162,6 +163,8 @@ function AshaPortal() {
   const [openPatient, setOpenPatient] = useState<string | null>(null);
   const [showAll, setShowAll] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [agentNote, setAgentNote] = useState<string | null>(null);
+  const [drafting, setDrafting] = useState(false);
   const week = useThisWeek();
 
   const load = useCallback(() => {
@@ -205,6 +208,24 @@ function AshaPortal() {
     }
   }
 
+  // Ask the agent for new drafts. They arrive as pending cards for the ASHA to decide.
+  async function askAgent() {
+    setDrafting(true);
+    try {
+      const run = await runAgent(DISTRICT);
+      setActions((list) => [...list, ...run.drafted]);
+      const waitingAlready = run.skipped.filter((s) => s.why === "already waiting").length;
+      setAgentNote(
+        `${run.drafted.length} new suggestion${run.drafted.length === 1 ? "" : "s"}` +
+          (waitingAlready ? ` · ${waitingAlready} patients already have one waiting` : ""),
+      );
+    } catch {
+      setError("TBC² could not draft suggestions. Try again.");
+    } finally {
+      setDrafting(false);
+    }
+  }
+
   return (
     <>
       <AppHeader who="ASHA Mahadevamma S. · Hanur" />
@@ -238,9 +259,15 @@ function AshaPortal() {
                 Next Steps for Your Patients · Nothing Is Sent Until You Approve It
               </p>
             </div>
-            <span className="bg-primary-foreground text-primary rounded-full px-3 py-1 text-sm font-semibold">
-              {waiting} Waiting for You
-            </span>
+            <div className="flex flex-wrap items-center gap-3">
+              {agentNote && <span className="text-primary-foreground/80 text-sm">{agentNote}</span>}
+              <Button variant="secondary" size="sm" disabled={drafting} onClick={askAgent}>
+                {drafting ? "Drafting…" : "Ask TBC² for New Suggestions"}
+              </Button>
+              <span className="bg-primary-foreground text-primary rounded-full px-3 py-1 text-sm font-semibold">
+                {waiting} Waiting for You
+              </span>
+            </div>
           </div>
           <div className="grid gap-4 p-6 md:grid-cols-2 xl:grid-cols-3">
             {suggestions.map((a) => (

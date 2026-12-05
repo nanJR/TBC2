@@ -279,8 +279,8 @@ def risk_this_week(p: Patient) -> RiskEntry:
     )
 
 
-def _draft_action(action_id: int, entry: RiskEntry) -> Action:
-    """Stand-in for the TBC² agent: pick one next step with simple rules.
+def draft_action(action_id: int, entry: RiskEntry) -> Action:
+    """Pick one next step for a patient with simple rules (used by app/agent/graph.py).
 
     The order matters: a side effect needs a doctor first, then the
     missed-dose ladder, then an IsoScreen test to check doubtful self-reports.
@@ -330,7 +330,7 @@ _top = [
         key=lambda e: -e.risk_score,
     )[:3]
 ]
-ACTIONS: dict[int, Action] = {i: _draft_action(i, e) for i, e in enumerate(_top, start=1)}
+ACTIONS: dict[int, Action] = {i: draft_action(i, e) for i, e in enumerate(_top, start=1)}
 
 
 def record_dose(p: Patient, status: str) -> None:

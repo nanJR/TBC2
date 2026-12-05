@@ -129,6 +129,18 @@ class Action(BaseModel):
     status: ActionStatus = "pending"
 
 
+class SkippedPatient(BaseModel):
+    patient_id: str
+    why: str
+
+
+class AgentRun(BaseModel):
+    """What one run of the TBC² agent drafted (all pending), and who it left out and why."""
+
+    drafted: list[Action]
+    skipped: list[SkippedPatient]
+
+
 # ---------------------------------------------------------------- counter (pharmacy)
 
 
