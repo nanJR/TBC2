@@ -155,13 +155,21 @@ People, not clips: development 920 people (247 TB, 5-fold CV), test 162 (44 TB).
   way to set priority, never to rule TB out. Symptoms always go to NAAT.
 - 162 people is small: the CIs are about ±0.08.
 
-### Late fusion (planned for the app)
+### Late fusion
 
 `posterior odds = prior odds × LR(counter) × LR(X-ray)`, each likelihood ratio capped to
 0.2–10 and worked out against the base rates in development data (counter 26.9% TB,
 X-ray 33.9%). Priority: high ≥ 30%, medium ≥ 10%. This assumes the two tests are
 independent given TB status, which nobody has checked, because no dataset has both
 a cough and an X-ray from the same person.
+
+**What the app serves since 5 Dec** (`services/api/app/inference/fusion.py`): S2 isn't in the app yet,
+so the counter side is the v1 cough model, with its LR capped much tighter (0.5–2) because its clinic-only
+AUROC is 0.67 and it has no calibration (its own threshold counts as LR 1). The X-ray LR uses X4's Platt
+probability against the TB share of its test set (33.3%; `model.json` has no `base_rate`, and 33.9% from
+development would barely change it). A van reading without an image uses a placeholder LR (abnormal 3.5,
+normal 0.2). The prior is a placeholder 10% (`fusion_prior`). Fusion sets priority only; `decide()` still
+sets the next step.
 
 ## Synthetic outcome model (5 Dec 2026)
 

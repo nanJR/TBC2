@@ -146,8 +146,12 @@ FILES = [
     ["cough-4_TB_missed-1.wav", "TB", "1%, Low", "Model missed it: symptoms still send to NAAT"],
     ["cough-5_notTB_low-7.wav", "not TB", "7%, Low", "No referral"],
     ["cough-6_notTB_false-alarm-91.wav", "not TB", "91%, High", "False alarm: X-ray settles it"],
-    ["xray-1/2/3 (TB)", "TB", "100% / 99% / 68%", "NAAT"],
-    ["xray-4/5/6 (normal)", "normal", "0% / 24% / 20%", "Clear"],
+    ["xray-1/2/3 (TB, JU-TB)", "TB", "100% / 93% / 91%", "NAAT"],
+    ["xray-4/5/6 (normal, JU-TB)", "normal", "0% / 0% / 1%", "Clear"],
+    ["xray-7 (Shenzhen TB)", "TB", "99%", "NAAT"],
+    ["xray-8 (Shenzhen TB)", "TB", "20%", "Model missed it: NAAT still decides"],
+    ["xray-9 (Shenzhen normal)", "normal", "97%", "False alarm: another hospital"],
+    ["xray-10 (Shenzhen normal)", "normal", "29%", "Clear"],
     ["error_silent-recording.wav", "—", "—", "\"Too short or too quiet\""],
     ["error_not-audio.wav", "—", "—", "\"Could not read the cough file\""],
     ["error_colour-photo.jpg", "—", "—", "\"Colour photo, not an X-ray\" (ASHA X-ray step)"],
@@ -157,12 +161,12 @@ SCENARIOS = [
     ("A. Presumptive TB, full journey (main demo, ~4 min)",
      "Counter: ABHA 91-5528-7340-1196 + consent → Fetch History; tick Cough > 2 Weeks; upload cough-2 "
      "→ 67% High, Refer for NAAT Test; contact consent → Forward to ASHA; show Print Referral Slip. "
-     "ASHA: open the case → Reached → Sputum Sent to TB Unit → book van → upload xray-2 (99%) → Get Combined "
-     "Risk Score → NAAT MTB Detected, RR Not Detected → Start Treatment → Open Patient → Today's Dose: Taken → "
+     "ASHA: open the case → Reached → Sputum Sent to TB Unit → book van → upload xray-2 (93%, heatmap shows) → Get Combined "
+     "Risk Score (fused chance ~69%, High Priority, sums shown) → NAAT MTB Detected, RR Not Detected → Start Treatment → Open Patient → Today's Dose: Taken → "
      "IsoScreen (INH Detected, 12 h)."),
     ("B. Cough false alarm settled by the X-ray (~2 min)",
      "ABHA 91-3386-9021-4470, no symptoms, cough-6 → 91% High, Refer for Chest X-Ray → forward. ASHA: Reached "
-     "→ book van → xray-4 (0%) → Combined → No Referral Needed → Close Case: X-Ray Clear."),
+     "→ book van → xray-4 (0%) → Combined (~4%, Routine) → No Referral Needed → Close Case: X-Ray Clear."),
     ("C. High-risk group, drug-resistant TB (~2 min)",
      "ABHA 91-6043-2817-5502, no symptoms, cough-5 (7% Low) → still Refer for Chest X-Ray (high-risk group). "
      "ASHA: Reached → Sputum → van → van reading Abnormal → Combined (NAAT) → MTB Detected, RR Detected → DR-TB "
@@ -183,6 +187,13 @@ SCENARIOS = [
     ("I. Roles, security and design (~1 min)",
      "ASHA sees only the ASHA Portal tab (/counter sends her back); admin sees both; sign out returns home; "
      "/login has Back; dark mode; phone layout (F12 → Ctrl+Shift+M)."),
+    ("J. The TBC² agent and the blind-spot map (~2 min)",
+     "ASHA: Suggested by TBC² → Ask TBC² for New Suggestions → up to 5 new pending cards (\"N patients already have "
+     "one waiting\") → approve one. Scroll down to Karnataka TB Blind Spots: Chamarajanagar is at 70% of the state "
+     "rate (red); click Kodagu (46%) and Raichur (169%)."),
+    ("K. Honest failure on another hospital (~1 min)",
+     "Any case at the X-ray step: upload xray-9 (Shenzhen, normal) → 97%: a false alarm. Say: 0.99 on the same source, "
+     "0.69 on Shenzhen, so NAAT always confirms and the rules stay in charge."),
 ]
 
 # Each feature: (name, what it does, how to show it, [(question, answer), ...])
@@ -277,8 +288,13 @@ FEATURES = [
      "Nothing happens until she approves.", "Scenario G.", [
         ("Why must the ASHA approve?", "Human in the loop: TBC² drafts, a person decides. A decision is final and "
          "recorded."),
-        ("Is this AI?", "Today it is simple rules ordered by urgency (side effects first, then missed doses, then a spot "
-         "check). A language-model agent (LangGraph) is planned to draft messages in Kannada, still behind approval."),
+        ("Is this AI?", "It is an agent built with LangGraph: five steps (gather this week's risk → triage who needs a "
+         "step → draft → safety guard → save as pending). The step and wording come from fixed rules ordered by urgency "
+         "(side effects first, then missed doses, then a spot check), so it needs no outside service. A language model "
+         "could later rewrite only the wording (e.g. Kannada); the guard still checks every word."),
+        ("What stops the agent doing something wrong?", "It can only create pending suggestions, at most 5 per run, never "
+         "a second one for a patient who already has one waiting, and the guard drops anything that diagnoses or says to "
+         "stop medicine. Tests check all of this, and approval is still a person's click."),
         ("Are SMS or calls really sent?", "No. Approving only records the decision. Real SMS would need a DLT-registered "
          "sender in India."),
      ]),
@@ -304,26 +320,31 @@ FEATURES = [
          "she records Normal/Abnormal instead of uploading; our model is not needed."),
      ]),
     ("X-ray analysis", "Upload the X-ray to get an X-ray risk score.", "Scenarios A, B.", [
-        ("Which model?", "EfficientNet-B0 used as a fixed feature extractor with logistic regression on top, trained on "
-         "about 46,000 JU-TB X-rays, run as ONNX on a CPU."),
-        ("How accurate?", "On a deduplicated JU-TB test set (2,659 images): 95% accuracy, 90.4% sensitivity, 98.5% "
-         "specificity. On grey images only: 88.1% sensitivity. WHO's triage target is at least 90% sensitivity and 70% "
-         "specificity."),
-        ("Isn't 95% too good to be true?", "On data from the same source, yes, likely optimistic. So we tested it on X-rays "
-         "from other hospitals: AUROC 0.78 (Shenzhen, 40 images) and 0.67 (Montgomery, 117). It doesn't generalise "
-         "yet. Next: fine-tune on mixed sources."),
+        ("Which model?", "v2: a DenseNet-121 pretrained on chest X-rays (torchxrayvision), fine-tuned end to end on "
+         "JU-TB + TBX11K on a GPU, with Platt calibration. It runs as ONNX on a CPU and also returns a Grad-CAM heatmap."),
+        ("How accurate?", "Same source (JU-TB test, 1,371 images): AUROC 0.99, 87.5% sensitivity, 99.0% specificity. "
+         "Hospitals it never saw: Shenzhen AUROC 0.69 (n = 662; 91% sensitivity but only 22% specificity), Montgomery "
+         "0.76 (n = 138). No outside set meets the WHO triage target (90% / 70%)."),
+        ("Isn't 0.99 too good to be true?", "On the same source, yes. That is why we report the outside tests next to it, "
+         "and show a Shenzhen false alarm in the demo (scenario K). A run with shuffled labels scored 0.48, so nothing "
+         "leaks through the pipeline; the gap is a real generalisation problem."),
         ("What are the JU-TB shortcuts?", "Every tinted test image is TB, and image size follows the label. We checked: "
          "grey-only and single-size scores barely change, so the model does read the lungs. The demo uses grey "
          "640×640 images only."),
         ("Did you remove duplicates?", "Yes. 1,361 exact duplicates (some across train and test) were excluded."),
-        ("Why not show a heatmap?", "Grad-CAM heatmaps are computed by the API; we kept them off the ASHA screen to keep "
-         "it simple. They are ready to show a doctor in future."),
+        ("What is the heatmap?", "Grad-CAM: where the model looked. It is returned once with the upload and never "
+         "saved. When the model misses TB, more of the heatmap falls on the image border than on the lungs."),
      ]),
     ("Combined risk score", "One score from the cough and the X-ray, plus the next step.", "Scenarios A, B.", [
-        ("How is it combined?", "The higher of the two rescaled scores, then the programme rules re-run. It is a simple "
-         "rule, not a trained model."),
+        ("How is it combined?", "Late fusion with likelihood ratios: chance before (a placeholder 10%) × how much the "
+         "cough result shifts it × how much the X-ray shifts it. Each shift is capped: the weak cough model at ×0.5–2, the "
+         "X-ray at ×0.2–10. The drawer shows the sums. It sets priority (High ≥ 30%, Medium ≥ 10%) only; the programme "
+         "rules still set the next step."),
         ("Why not a trained fusion model?", "No public dataset has both a cough and an X-ray for the same person, so a "
-         "fusion model can't be trained or validated yet."),
+         "fusion model can't be trained or validated. Likelihood ratios let each test be validated on its own data; the "
+         "catch is that they assume the two tests are independent, which the note on screen says."),
+        ("Can fusion stop someone being tested?", "No. A person with symptoms still goes to NAAT even when the fused "
+         "chance is low; a test checks exactly that."),
      ]),
     ("NAAT result", "MTB Detected (RR Not Detected or RR Detected), MTB Not Detected, or Inconclusive.", "Scenarios A, C, G.", [
         ("What is RR?", "Rifampicin resistance. If detected, the person needs a drug-resistant regimen at the DR-TB centre."),
@@ -360,11 +381,23 @@ FEATURES = [
          "check. How often to test (every 14 or 30 days) is our design choice."),
      ]),
     ("Likely to stop treatment (dropout risk)", "Patients ranked by dropout risk with the top reasons.", "Scenario G.", [
-        ("How is dropout risk calculated?", "Today by transparent rule points (missed doses, IsoScreen, side effects, "
-         "distance, alcohol, nutrition, past TB, no phone), ranked like SHAP reasons. An XGBoost model is planned."),
-        ("How accurate is it?", "It runs on synthetic patients with labels from our own rules, so it only shows the "
-         "pipeline works. Real accuracy needs real (approved) programme data."),
+        ("How is dropout risk calculated?", "An XGBoost model trained on 50,000 synthetic patients (outcome rates from the "
+         "India TB Report 2024), walked in plain Python on the server; the reasons come from each tree split's "
+         "contribution, like SHAP. An IsoScreen mismatch always means high risk."),
+        ("How accurate is it?", "On synthetic patients: AUROC 0.68, and the top 20% of its list holds 41% of bad outcomes, "
+         "versus 34% for ranking by missed doses alone. Logistic regression does as well (0.68, 40%), because the "
+         "labels come from our own rule. So it only shows the pipeline works; real accuracy needs approved programme data."),
         ("Why show reasons?", "So the ASHA knows what to act on (visit, food support, side-effect review)."),
+     ]),
+    ("Karnataka blind-spot map", "Each district's TB notifications per person, compared with the state average.",
+     "Scenario J.", [
+        ("What does red mean?", "Fewer than 75% of the cases you'd expect if the district notified at the state's rate "
+         "(136 per 100,000). That can mean missed TB (fewer tests, private doctors not notifying, distance) or simply "
+         "less TB: it says where to look first."),
+        ("Where is the data from?", "2018 notifications from the India TB Report 2019 (Annexure 1.13), Census 2011 "
+         "population and Census district outlines. It is old because newer district figures aren't published in a "
+         "form we could cite. The idea follows Pardeshi et al. (2021)."),
+        ("Why isn't travel time on it?", "The travel-time map is a large raster; it was planned but left out for now."),
      ]),
     ("Nutrition support", "Shows whether the patient gets Ni-kshay Poshan Yojana.", "Patient drawer.", [
         ("What is it?", "Government nutrition support of Rs 1,000 a month for the whole treatment (doubled from Rs 500 in "
@@ -425,20 +458,23 @@ TOUGH = [
     ("What does it cost to run?", "The prototype runs on free tiers; models run on CPU, no GPU needed for scoring."),
     ("How would you validate it?", "Prospective study with NAAT as the reference: cough + X-ray on the same people, "
      "measuring sensitivity/specificity and time from counter to treatment."),
-    ("What did you learn that changed the design?", "The X-ray outside test (0.67–0.78) and the cough shortcut (0.99) "
-     "showed headline numbers can mislead; we now report honest numbers and keep the rules in charge."),
-    ("What's next (Phase III)?", "Retrain cough on CODA TB; fine-tune X-ray on mixed sources; offline mode and Kannada; "
-     "a real dropout model; a validation plan with the programme."),
+    ("What did you learn that changed the design?", "The X-ray outside test (0.69–0.76 against 0.99 in-source) and the "
+     "cough shortcut (0.99) showed headline numbers can mislead; we report honest numbers and keep the rules in charge. "
+     "On CODA, the cough sound added little beyond weight, pulse and symptoms (0.79 vs 0.78)."),
+    ("What's next?", "Put the CODA counter model (S2) into the app; train the X-ray on more hospitals; Kannada wording "
+     "checked by a speaker; offline mode for ASHAs; a validation plan with the programme."),
 ]
 
 NUMBERS = [
-    ["X-ray, JU-TB deduplicated test (n = 2,659)", "95% accuracy · 90.4% sens · 98.5% spec · AUROC 0.989"],
-    ["X-ray, grey images only", "88.1% sensitivity · AUROC 0.987"],
-    ["X-ray, outside tests", "Shenzhen AUROC 0.78 (n = 40) · Montgomery 0.67 (n = 117)"],
-    ["X-ray training images", "≈46,000 (after removing 1,361 duplicates)"],
+    ["X-ray v2, JU-TB test (n = 1,371)", "AUROC 0.99 · 87.5% sens · 99.0% spec"],
+    ["X-ray v2, outside tests", "Shenzhen AUROC 0.69 (n = 662, spec 22%) · Montgomery 0.76 (n = 138)"],
+    ["X-ray, shuffled-label check", "AUROC 0.48 (nothing leaks)"],
+    ["Counter S2 on CODA (not yet in app)", "AUROC 0.79 · without cough 0.78"],
     ["Cough, clinic-only (TBscreen) CV", "AUROC 0.67 (CI 0.56–0.77, n = 122 people)"],
     ["Cough, home-vs-clinic shortcut check", "AUROC 0.99 (why mixed numbers are inflated)"],
     ["WHO triage target", "≥ 90% sensitivity, ≥ 70% specificity"],
+    ["Dropout model (synthetic only)", "AUROC 0.68 · 41% of bad outcomes in top 20% (rule: 34%)"],
+    ["Blind spots, Karnataka 2018", "State 136/100k · Chamarajanagar 70% of expected"],
     ["99DOTS vs urine test (India)", "≈70% sensitivity, 61% specificity"],
     ["Pre-treatment loss (Chennai)", "22%"],
     ["Ni-kshay Poshan Yojana", "Rs 1,000 / month during treatment"],
@@ -461,7 +497,9 @@ SOURCES = (
     "urine isoniazid); Chennai pre-treatment loss cohort; rural Bihar pre-diagnostic loss study; ICMR drone sample "
     "transport study (Telangana); Truenat ICMR/NIRT reviews; ABHA uptake studies (Bhopal/Raisen, Agra); DPDP Rules 2025; "
     "IsoScreen India trial NCT06526221. Datasets: JU-TB (Ghosh and Singh, Mendeley, CC BY 4.0); TBscreen/Coswara via the "
-    "Kaggle TB cough set; Shenzhen and Montgomery (NLM, Jaeger et al. 2014). Full links: docs/ and data/README.md."
+    "Kaggle TB cough set; Shenzhen and Montgomery (NLM, Jaeger et al. 2014); TBX11K; CODA TB. Map: India TB Report 2019 "
+    "Annexure 1.13 via hssling/india-tb-priority-tool (CC BY 4.0), Census 2011, guneetnarula/indian-district-boundaries "
+    "(MIT); Pardeshi et al. 2021. Full links: docs/ and data/README.md."
 )
 
 
@@ -494,7 +532,7 @@ def on_page(canvas, doc):
     if doc.page > 1:
         canvas.setFont("Sans", 8)
         canvas.setFillColor(MUTED)
-        canvas.drawString(18 * mm, 10 * mm, "TBC² Demo Guide · Phase II evaluation · The MedMinds")
+        canvas.drawString(18 * mm, 10 * mm, "TBC² Demo Guide · Phase III evaluation · The MedMinds")
         canvas.drawRightString(w - 18 * mm, 10 * mm, f"Page {doc.page}")
     canvas.restoreState()
 
@@ -509,7 +547,7 @@ def build():
     logo = Logo(42 * mm)
     logo.hAlign = "CENTER"
     story += [logo, Spacer(1, 10 * mm), p("TBC² Demo Guide", "title"), Spacer(1, 3 * mm),
-              p("TB Care Coordinator · Phase II evaluation, 23 November 2026", "subtitle"),
+              p("TB Care Coordinator · Phase III evaluation, 11 December 2026", "subtitle"),
               p("The MedMinds", "subtitle"), Spacer(1, 14 * mm),
               p("How to show every feature, and the questions evaluators are likely to ask, with answers. "
                 "All patients, ABHA records, ASHA names and van schedules are simulated; the cough and X-ray scores come "

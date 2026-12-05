@@ -106,7 +106,8 @@ JU-TB shortcut (tinted images, image size) explains the result.
    prints; it has the helpline and never says "you have TB").
 3. **ASHA window**: the case is at the top of Forwarded Cases. Open it:
    Reached → **Sputum Sent to TB Unit** (presumptive TB: don't wait for the van) → book a
-   van visit → upload `xray-2_TB_93.jpg` (**93%**) → **Get Combined Risk Score** (NAAT)
+   van visit → upload `xray-2_TB_93.jpg` (**93%**, heatmap) → **Get Combined Risk Score** (fused
+   chance about 69%, **High Priority**, with the sums and the independence note; NAAT)
    → NAAT **MTB Detected, RR Not Detected** → Start Treatment (any MO name, PHC Ramapura,
    50–64 kg, tick notified).
 4. **Open Patient**: Month 1 of 6 · Intensive Phase · 2HRZE/4HRE. Record **Today's Dose:
@@ -160,6 +161,18 @@ step: upload `error_colour-photo.jpg`.
 - Sign out → back to the home page. `/login` has a **Back** button.
 - Toggle **dark mode**; show the phone layout (F12 → Ctrl+Shift+M → 360 px).
 
+### J. The TBC² agent and the blind-spot map (~2 min)
+- ASHA: **Suggested by TBC² → Ask TBC² for New Suggestions**. Up to 5 new pending cards appear,
+  with "N patients already have one waiting" (no duplicates). Approve one. Say: a LangGraph agent
+  (gather → triage → draft → guard → save) that can only draft; a person decides.
+- Scroll to **Karnataka TB Blind Spots**: Chamarajanagar (your district) is red at 70% of the state
+  rate. Click Kodagu (46%) and Raichur (169%). Read the caveats line aloud if asked.
+
+### K. Honest failure on another hospital (~1 min)
+At any case's X-ray step, upload `xray-9_shenzhen_normal_false-alarm-97.png` → 97%: a healthy
+X-ray from a hospital the model never saw, flagged. `xray-8_shenzhen_TB_missed-20.png` is the
+opposite (TB, 20%). Say: 0.99 on the same source, 0.69 on Shenzhen; NAAT always confirms.
+
 ## 5. Honest numbers (for questions)
 
 - **X-ray (v2, DenseNet-121 fine-tuned on JU-TB + TBX11K)**: AUROC 0.99 on the
@@ -169,10 +182,15 @@ step: upload `error_colour-photo.jpg`.
   one). Use the JU-TB images for the main journey. Details: `data/README.md`.
 - **Cough**: clinic-only (TBscreen) cross-validated AUROC 0.67. It may only add an X-ray,
   never a NAAT (scenarios B and D show why). Next: retrain on CODA TB once access arrives.
-- **Combined score**: the higher of the two rescaled scores, a simple rule, not a trained
-  model (no dataset has both a cough and an X-ray for the same person).
-- **Dropout risk**: rule-based on synthetic patients; it shows the pipeline, not real
-  performance.
+- **Combined score**: late fusion. Chance before the tests (a placeholder 10%) × the cough's
+  likelihood ratio (capped ×0.5–2, it's weak) × the X-ray's (capped ×0.2–10). Sets priority only
+  (High ≥ 30%, Medium ≥ 10%); the rules still set the next step. Assumes the two tests are
+  independent (no dataset has both for the same person). Details: `data/README.md`.
+- **Dropout risk**: XGBoost on 50,000 synthetic patients: AUROC 0.68, 41% of bad outcomes in the
+  top 20% (missed-dose rule alone: 34%; logistic regression ties at 0.68). Labels come from our
+  own rule, so it shows the pipeline, not real performance.
+- **Blind-spot map**: 2018 notifications ÷ (2011 population × state rate 136/100k).
+  Chamarajanagar 70%, Kodagu 46%, Raichur 169%. Sources in `data/README.md`.
 
 ## 6. Likely questions
 
