@@ -1,0 +1,44 @@
+{
+  "warning": "Synthetic data with a rule we wrote. This only shows the pipeline works.",
+  "test_patients": 7500,
+  "bad_outcomes_in_test": 594,
+  "top_share": 0.2,
+  "xgboost_weekly": {
+    "auroc": 0.6792,
+    "caught_in_top_20_percent": 0.4108
+  },
+  "logistic_regression": {
+    "auroc": 0.682,
+    "caught_in_top_20_percent": 0.404
+  },
+  "missed_dose_rule": {
+    "auroc": 0.5929,
+    "caught_in_top_20_percent": 0.3384,
+    "flagged_at_3_or_more_missed": {
+      "share_of_patients_flagged": 0.1167,
+      "share_of_bad_outcomes_caught": 0.2374
+    }
+  },
+  "top_shap_features": [
+    {
+      "feature": "doses_missed_last_4_weeks",
+      "mean_abs_shap": 0.2067
+    },
+    {
+      "feature": "underweight",
+      "mean_abs_shap": 0.1722
+    },
+    {
+      "feature": "previously_treated",
+      "mean_abs_shap": 0.1126
+    },
+    {
+      "feature": "side_effects",
+      "mean_abs_shap": 0.0727
+    },
+    {
+      "feature": "age",
+      "mean_abs_shap": 0.0691
+    }
+  ]
+}

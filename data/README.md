@@ -177,6 +177,21 @@ follow-up, 1.9% failed). XGBoost, test set 7,500 patients:
 `generate_patients.py`, so the model is learning that rule back. Never quote these as
 real-world accuracy.
 
+Compared with simpler ways to pick whom to follow up (`ml/dropout/compare_baselines.py`, same
+test set of 7,500 patients, 594 bad outcomes):
+
+| Ranking | Test AUROC | Bad outcomes caught in the top 20% of the list |
+| --- | --- | --- |
+| XGBoost, weekly model | 0.68 | 41% |
+| Logistic regression, same features | 0.68 | 40% |
+| Missed-dose rule (rank by doses missed in 4 weeks) | 0.59 | 34% |
+
+Flagging everyone with ≥ 3 missed doses in 4 weeks flags 12% of patients and catches 24% of bad
+outcomes. (The synthetic data keeps only the count of missed doses, not their order, so the real
+"3 days in a row → call, 7 → visit" ladder can't be replayed exactly.) XGBoost doesn't beat logistic
+regression because the synthetic outcomes come from our own, mostly additive rule. Features that move
+the score most (mean |SHAP|): doses missed, underweight, previously treated, side effects, age.
+
 ## Karnataka blind-spot map (5 Dec 2026)
 
 `data/blindspot/build_map.py` (standard library only) writes `apps/web/lib/karnataka-blindspots.json`,
