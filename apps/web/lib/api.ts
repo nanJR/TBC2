@@ -52,6 +52,7 @@ export type ModelScore = {
   status: string;
   note: string;
   version: string;
+  windows?: number | null; // cough only: how many 1-second coughs were scored and averaged
 };
 
 // ---- Counter: /screen, /abha/lookup, /screenings ----

@@ -96,6 +96,12 @@ export function ResultPanel(props: {
             />
           </div>
         )}
+        {/* Longer recordings are scored cough by cough and averaged, like the training data. */}
+        {r.cough?.windows != null && r.cough.windows > 1 && (
+          <p className="text-muted-foreground mt-2 text-xs">
+            Average of {r.cough.windows} coughs in the recording
+          </p>
+        )}
       </div>
 
       <div className="border-primary/25 bg-accent rounded-xl border p-4">

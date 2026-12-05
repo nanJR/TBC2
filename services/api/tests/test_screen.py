@@ -7,11 +7,12 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+import soundfile
 from fastapi.testclient import TestClient
 from PIL import Image
 
 from app.config import settings
-from app.inference.audio import log_mel
+from app.inference.audio import load_one_second, load_windows, log_mel
 from app.inference.referral import decide, is_presumptive, rescale
 from app.inference.registry import get_model
 from app.main import app
@@ -184,3 +185,39 @@ def test_rescale_puts_every_threshold_at_one_half():
     assert rescale(0.41, 0.41) == 0.5
     assert rescale(1.0, 0.75) == 1.0
     assert rescale(0.0, 0.75) == 0.0
+
+
+def _wav(sound: np.ndarray) -> io.BytesIO:
+    buffer = io.BytesIO()
+    soundfile.write(buffer, sound.astype(np.float32), 16000, format="WAV")
+    buffer.seek(0)
+    return buffer
+
+
+def test_one_cough_gives_the_same_clip_as_training():
+    rng = np.random.default_rng(1)
+    sound = np.concatenate([np.zeros(8000), rng.uniform(-1, 1, 16000), np.zeros(20000)])
+    windows = load_windows(_wav(sound))
+    assert len(windows) == 1
+    assert np.allclose(windows[0], load_one_second(_wav(sound)))
+
+
+def test_three_coughs_are_scored_separately_and_averaged(tiny_models):
+    # Three loud bursts with silence between: three windows that don't overlap.
+    rng = np.random.default_rng(2)
+    gap = np.zeros(12000)
+    sound = np.concatenate(
+        [gap, *[np.concatenate([rng.uniform(-1, 1, 16000), gap]) for _ in range(3)]]
+    )
+    windows = load_windows(_wav(sound))
+    assert len(windows) == 3
+    body = post(files={"cough": ("c.wav", _wav(sound).getvalue(), "audio/wav")}).json()
+    assert body["cough"]["windows"] == 3
+
+
+def test_at_most_five_coughs_and_quiet_noise_is_skipped():
+    rng = np.random.default_rng(3)
+    loud = [np.concatenate([rng.uniform(-1, 1, 16000), np.zeros(8000)]) for _ in range(8)]
+    hiss = rng.uniform(-0.01, 0.01, 48000)  # far below the loudness floor
+    assert len(load_windows(_wav(np.concatenate([*loud, hiss])))) == 5
+    assert len(load_windows(_wav(np.concatenate([loud[0], hiss])))) == 1

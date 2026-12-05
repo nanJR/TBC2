@@ -12,7 +12,7 @@ from fastapi import HTTPException, UploadFile
 from PIL import Image, UnidentifiedImageError
 from pydantic import BaseModel, Field
 
-from app.inference.audio import describe, load_one_second, log_mel
+from app.inference.audio import describe, load_windows, log_mel
 from app.inference.calibration import calibrated
 from app.inference.image import (
     MAX_COLOUR_DIFFERENCE,
@@ -48,6 +48,9 @@ class ModelScore(BaseModel):
     status: str
     note: str
     version: str
+    windows: int | None = Field(
+        default=None, description="Cough only: how many 1-second coughs were scored and averaged"
+    )
 
 
 def risk_of(task: str, result: ModelScore | None) -> float | None:
@@ -82,22 +85,25 @@ def score_cough(upload: UploadFile) -> ModelScore | None:
     try:
         # Check it really is a sound file before doing anything else with it.
         soundfile.info(io.BytesIO(data))
-        audio = load_one_second(io.BytesIO(data))
+        windows = load_windows(io.BytesIO(data))
     except (soundfile.LibsndfileError, ValueError, RuntimeError) as error:
         raise HTTPException(status_code=422, detail="Could not read the cough file") from error
-    if audio is None:
+    if not windows:
         raise HTTPException(
             status_code=422,
             detail="The recording is too short or too quiet. Record again in a quieter spot.",
         )
-    if model.input_kind == "log_mel":
-        inputs = log_mel(audio)[np.newaxis, np.newaxis]
-    elif model.input_kind == "features168":
-        inputs = describe(audio)[np.newaxis].astype(np.float32)
-    else:
+    if model.input_kind not in ("log_mel", "features168"):
         # A model that also needs clinical answers can't run until /screen collects them.
         return None
-    score = float(model.run(inputs)[0].ravel()[0])
+
+    def prepare(audio: np.ndarray) -> np.ndarray:
+        if model.input_kind == "log_mel":
+            return log_mel(audio)[np.newaxis, np.newaxis]
+        return describe(audio)[np.newaxis].astype(np.float32)
+
+    # Score each cough on its own, then average: one score for the person, like training.
+    score = float(np.mean([model.run(prepare(audio))[0].ravel()[0] for audio in windows]))
     return ModelScore(
         score=round(score, 4),
         flagged=score >= model.threshold,
@@ -105,6 +111,7 @@ def score_cough(upload: UploadFile) -> ModelScore | None:
         status=model.status,
         note=model.note,
         version=model.version,
+        windows=len(windows),
     )
 
 

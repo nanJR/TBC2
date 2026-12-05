@@ -20,6 +20,10 @@ import numpy as np
 SAMPLE_RATE = 16_000  # Hz; plenty for coughs, and the lowest rate in the data
 CLIP_SECONDS = 1.0
 MIN_SOUND_SECONDS = 0.3  # recordings shorter than this are treated as empty
+MAX_WINDOWS = 5  # at most this many coughs are scored per recording
+LOUDNESS_FLOOR = (
+    0.2  # a window counts as a cough if it has at least 20% of the loudest one's energy
+)
 
 
 def load_one_second(source: Path | BinaryIO) -> np.ndarray | None:
@@ -40,6 +44,44 @@ def load_one_second(source: Path | BinaryIO) -> np.ndarray | None:
         audio = np.pad(audio, (0, n - len(audio)))
     peak = np.abs(audio).max()
     return audio / peak if peak > 0 else None
+
+
+def load_windows(source: Path | BinaryIO, max_windows: int = MAX_WINDOWS) -> list[np.ndarray]:
+    """Load up to `max_windows` separate 1-second coughs from one recording.
+
+    Training scored a person by all their coughs, not just one, so the server does the
+    same: it finds the loudest second, then the next loudest second that doesn't overlap
+    it, and so on. Quiet stretches (below LOUDNESS_FLOOR of the loudest) are skipped, so
+    background noise isn't scored as a cough. The first window is exactly the clip that
+    load_one_second() picks, so a one-cough recording scores the same as before.
+    Each window is peak-normalised like the training clips. Empty list if too short.
+    """
+    audio, _ = librosa.load(source, sr=SAMPLE_RATE, mono=True)
+    if len(audio) < MIN_SOUND_SECONDS * SAMPLE_RATE:
+        return []
+    n = int(CLIP_SECONDS * SAMPLE_RATE)
+    if len(audio) <= n:
+        windows = [np.pad(audio, (0, n - len(audio)))]
+    else:
+        # Energy of every possible 1-second window, using the running-total trick
+        # explained in load_one_second().
+        running = np.concatenate([[0.0], np.cumsum(audio.astype(np.float64) ** 2)])
+        energy = running[n:] - running[:-n]
+        floor = LOUDNESS_FLOOR * energy.max()
+        windows = []
+        while len(windows) < max_windows:
+            start = int(np.argmax(energy))
+            if energy[start] <= 0 or energy[start] < floor:
+                break
+            windows.append(audio[start : start + n])
+            # Block every start that would overlap this window, so no sound is counted twice.
+            energy[max(0, start - n + 1) : start + n] = -1.0
+    normalised = []
+    for window in windows:
+        peak = np.abs(window).max()
+        if peak > 0:
+            normalised.append(window / peak)
+    return normalised
 
 
 def log_mel(audio: np.ndarray) -> np.ndarray:
