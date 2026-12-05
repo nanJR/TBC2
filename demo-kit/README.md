@@ -5,6 +5,9 @@ ABHA IDs, logins, step-by-step scenarios, a pre-demo checklist, troubleshooting,
 honest answers for evaluators. All patients, ABHA records, ASHA names and van schedules
 are simulated. The cough and X-ray scores come from the real models.
 
+**Printable guide with likely evaluator questions and answers: [`TBC2-Demo-Guide.pdf`](TBC2-Demo-Guide.pdf)**
+(rebuild after editing `make_demo_guide.py`: `uv run --with reportlab==5.1.0 python demo-kit/make_demo_guide.py`).
+
 ## 0. Get the files
 
 ```bash
